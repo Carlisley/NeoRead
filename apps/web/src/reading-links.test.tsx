@@ -208,6 +208,13 @@ it("renders bracketed figure references as one keyboard-accessible link", async 
       "figure[3]",
       "3",
     ]);
+    expect(
+      Array.from(
+        host.querySelectorAll("sup.reading-citation"),
+        (n) => n.textContent,
+      ),
+    ).toEqual(["[3]"]);
+    expect(links[1].closest("sup")).toBeNull();
     links[1].click();
     expect(navigate).toHaveBeenCalledWith("body", "figure:3");
   } finally {
@@ -241,7 +248,7 @@ it("opens citations from reflowed source sentences", async () => {
   const link = host.querySelector<HTMLAnchorElement>(
     'a[href^="#neoread-citation?"]',
   )!;
-  expect(link.textContent).toBe("7");
+  expect(link.closest("sup.reading-citation")?.textContent).toBe("[7]");
   expect(host.querySelector(".reflow-source")?.textContent).toBe(
     "Prior work [7] agrees.",
   );

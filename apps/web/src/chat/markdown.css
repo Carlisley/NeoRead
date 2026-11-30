@@ -96,6 +96,15 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.message-markdown sup.reading-citation,
+.reflow-source sup.reading-citation {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+  margin-inline: 0.08em;
+  top: auto;
+}
+
 .message-markdown a[href^="#neoread-citation?"],
 .reflow-source a[href^="#neoread-citation?"] {
   color: #2563eb;

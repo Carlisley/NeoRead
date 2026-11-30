@@ -62,11 +62,11 @@ function citationParts(value: string, blockId: string) {
   const parts: PhrasingContent[] = [];
   let start = 0;
   for (const match of value.matchAll(citationPattern)) {
-    parts.push(
-      text(value.slice(start, match.index) + "["),
-      ...citationList(match[1], blockId),
-      text("]"),
-    );
+    parts.push(text(value.slice(start, match.index)), {
+      type: "emphasis",
+      data: { hName: "sup", hProperties: { className: ["reading-citation"] } },
+      children: [text("["), ...citationList(match[1], blockId), text("]")],
+    });
     start = match.index + match[0].length;
   }
   if (!start) return;
@@ -102,30 +102,39 @@ const text = (value: string): Text => ({ type: "text", value });
  * Citation and figure links in plain text. Unlike the Markdown pass, ranges
  * are not expanded, so the original text stays exactly as extracted.
  */
-export function readingLinkTokens(value: string) {
-  const tokens: { text: string; label?: string }[] = [];
-  const push = (part: string, label?: string) => {
-    if (!part) return;
-    const last = tokens.at(-1);
-    if (!label && last && !last.label) last.text += part;
-    else tokens.push({ text: part, label });
+type ReadingToken = { text: string; label?: string };
+export function readingLinkGroups(value: string) {
+  const groups: { superscript: boolean; tokens: ReadingToken[] }[] = [];
+  const push = (text: string, label?: string) => {
+    if (text) groups.push({ superscript: false, tokens: [{ text, label }] });
   };
   const citations = (part: string) => {
     let start = 0;
     for (const match of part.matchAll(citationPattern)) {
-      push(part.slice(start, match.index + 1));
-      for (const token of match[1].split(/(\d+)/))
-        push(token, /^\d+$/.test(token) ? token : undefined);
-      start = match.index + match[0].length - 1;
+      push(part.slice(start, match.index));
+      groups.push({
+        superscript: true,
+        tokens: match[0]
+          .split(/(\d+)/)
+          .filter(Boolean)
+          .map((text) =>
+            /^\d+$/.test(text) ? { text, label: text } : { text },
+          ),
+      });
+      start = match.index + match[0].length;
     }
     push(part.slice(start));
   };
   let start = 0;
   for (const figure of figureReferences(value)) {
     citations(value.slice(start, figure.index));
-    push(figure.text, `figure:${figure.label}`);
+    push(figure.text, "figure:" + figure.label);
     start = figure.index + figure.text.length;
   }
   citations(value.slice(start));
-  return tokens;
+  return groups;
+}
+
+export function readingLinkTokens(value: string) {
+  return readingLinkGroups(value).flatMap((group) => group.tokens);
 }

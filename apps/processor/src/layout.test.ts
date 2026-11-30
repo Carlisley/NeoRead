@@ -370,3 +370,53 @@ it("keeps each detected contents row and its page number in a separate reading b
     blocks[1].bounds.y,
   );
 });
+
+describe("raised bibliography numbers in prose", () => {
+  function extract(
+    anchor: string,
+    refs: string[],
+    y = 0.295,
+    label = "text",
+    gap = 0,
+  ) {
+    const region = {
+      label,
+      order: 0,
+      confidence: 1,
+      bounds: { x: 0, y: 0, width: 1, height: 1 },
+    };
+    const spans = [
+      { text: anchor, bounds: { x: 0.1, y: 0.3, width: 0.2, height: 0.04 } },
+      ...refs.map((text, i) => ({
+        text,
+        bounds: { x: 0.301 + gap + i * 0.011, y, width: 0.011, height: 0.02 },
+      })),
+    ];
+    const text = assignText([region], spans).texts[0];
+    if (label !== "algorithm")
+      expect(readingRegions([region], spans).blocks[0].text).toBe(text);
+    return text;
+  }
+  it("attaches a compact list or range, including already-bracketed runs", () => {
+    expect(extract("results.", ["1"])).toBe("results.[1]");
+    expect(extract("prior work", ["1", ",", "2"])).toBe("prior work[1,2]");
+    expect(extract("模型", ["1–3"])).toBe("模型[1–3]");
+    expect(extract("as reported", ["[1]"])).toBe("as reported[1]");
+  });
+  it("rejects subscripts, distant marks, list prefixes, quantities and non-prose blocks", () => {
+    for (const anchor of ["10", "x", "rate R", "cm", "m", "s", "Ca", "x +"])
+      expect(extract(anchor, ["2"])).not.toContain("[");
+    for (const run of ["2024", "0", "-2"])
+      expect(extract("results", [run])).not.toContain("[");
+    expect(extract("model", ["2"], 0.326)).not.toContain("[");
+    expect(extract("results", ["2"], 0.295, "text", 0.1)).not.toContain("[");
+    expect(extract("results", ["2"], 0.295, "text", -0.25)).not.toContain("[");
+    for (const label of [
+      "algorithm",
+      "reference",
+      "reference_content",
+      "display_formula",
+    ])
+      expect(extract("prior work", ["2"], 0.295, label)).not.toContain("[");
+  });
+});

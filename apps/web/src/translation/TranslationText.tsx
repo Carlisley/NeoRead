@@ -14,7 +14,7 @@ import {
 import { reflowSourceParts } from "./reflow";
 import {
   citationHref,
-  readingLinkTokens,
+  readingLinkGroups,
   ReadingLinkNavigation,
 } from "../reading-links";
 import { ErrorBoundary } from "../ErrorBoundary";
@@ -149,23 +149,31 @@ function sourceText(
         {text.match(/\s+$/)?.[0]}
       </>
     );
-  if (!onCitation) return text;
-  return readingLinkTokens(text).map((token, k) =>
-    token.label ? (
-      <a
-        key={k}
-        href={citationHref(blockId, token.label)}
-        onClick={(event) => {
-          event.preventDefault();
-          onCitation(blockId, token.label!);
-        }}
-      >
-        {token.text}
-      </a>
+  return readingLinkGroups(text).map(({ superscript, tokens }, i) => {
+    const content = tokens.map((token, k) =>
+      onCitation && token.label ? (
+        <a
+          key={k}
+          href={citationHref(blockId, token.label)}
+          onClick={(event) => {
+            event.preventDefault();
+            onCitation(blockId, token.label!);
+          }}
+        >
+          {token.text}
+        </a>
+      ) : (
+        token.text
+      ),
+    );
+    return superscript ? (
+      <sup key={i} className="reading-citation">
+        {content}
+      </sup>
     ) : (
-      token.text
-    ),
-  );
+      content
+    );
+  });
 }
 /** A reflowed source paragraph whose sentences hover with their translation. */
 export function ReflowSource({

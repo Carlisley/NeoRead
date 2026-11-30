@@ -151,7 +151,9 @@ export function assignText(regions: Region[], spans: TextSpan[]) {
   const { groups, unmatched } = partitionText(regions, spans);
   return {
     texts: groups.map((group, i) =>
-      regions[i].label === "algorithm" ? joinLines(group) : joinSpans(group),
+      regions[i].label === "algorithm"
+        ? joinLines(group)
+        : joinSpans(group, regions[i].label),
     ),
     unmatched: joinSpans(unmatched),
   };
@@ -165,9 +167,11 @@ const sameLine = (a: TextSpan, b: TextSpan) =>
  * in, so it stays after the character it belongs to instead of moving to the
  * end of the line.
  */
-function readingLines(spans: TextSpan[]): TextSpan[][] {
+function readingLines(spans: TextSpan[], prose = false): TextSpan[][] {
   const heights = spans.map((s) => s.bounds.height).sort((a, b) => a - b);
-  const body = heights[Math.floor(heights.length / 2)] ?? 0;
+  const body = prose
+    ? proseHeight(spans)
+    : (heights[Math.floor(heights.length / 2)] ?? 0);
   const small = (s: TextSpan) => s.bounds.height < body * 0.85;
   // PDF content streams can list columns out of order. Sort only inside one
   // detected region.
@@ -209,7 +213,8 @@ function readingLines(spans: TextSpan[]): TextSpan[][] {
     const centre = span.bounds.y + span.bounds.height / 2;
     const line = lines.find(
       (l) =>
-        centre >= l[0].bounds.y && centre <= l[0].bounds.y + l[0].bounds.height,
+        centre >= l[0].bounds.y - (prose ? l[0].bounds.height * 0.15 : 0) &&
+        centre <= l[0].bounds.y + l[0].bounds.height,
     );
     if (line) line.push(span);
     else lines.push([span]);
@@ -218,8 +223,73 @@ function readingLines(spans: TextSpan[]): TextSpan[][] {
     .sort((a, b) => a[0].bounds.y - b[0].bounds.y)
     .map((line) => line.sort((a, b) => a.bounds.x - b.bounds.x));
 }
-function joinSpans(spans: TextSpan[]) {
-  return spanText(readingLines(spans).flat());
+// Weight by text length: one prose span can be followed by several tiny
+// PDF glyph runs for a single reference (e.g. "1", "–", "3").
+function proseHeight(spans: TextSpan[]) {
+  const words = spans.filter((s) => /\p{L}/u.test(s.text));
+  const sorted = [...(words.length ? words : spans)].sort(
+    (a, b) => a.bounds.height - b.bounds.height,
+  );
+  let half = sorted.reduce((n, s) => n + s.text.trim().length, 0) / 2;
+  for (const s of sorted) {
+    half -= s.text.trim().length;
+    if (half < 0) return s.bounds.height;
+  }
+  return 0;
+}
+const proseLabel = (label?: string) =>
+  ["text", "abstract", "aside_text"].includes(label ?? "");
+function proseLine(line: TextSpan[]) {
+  const height = proseHeight(line);
+  const mids = line
+    .filter((s) => s.bounds.height >= 0.85 * height)
+    .map((s) => s.bounds.y + s.bounds.height / 2)
+    .sort((a, b) => a - b);
+  const mid = mids[Math.floor(mids.length / 2)];
+  const raised = (s: TextSpan) =>
+    s.bounds.height < 0.85 * height &&
+    s.bounds.y + s.bounds.height / 2 < mid - 0.08 * height;
+  const near = (a: TextSpan, b: TextSpan) =>
+    b.bounds.x - a.bounds.x - a.bounds.width <=
+    (0.8 * a.bounds.width) / Math.max(1, a.text.trim().length);
+  const parts: string[] = [];
+  for (let i = 0; i < line.length; i++) {
+    const anchor = line[i];
+    let part = anchor.text.trim();
+    // Require a prose ending. Short variables, SI units and chemical ions
+    // (e.g. Ca²⁺) are not evidence of a bibliographic reference.
+    if (
+      i + 1 < line.length &&
+      !raised(anchor) &&
+      near(anchor, line[i + 1]) &&
+      /(?:[.,;:!?)”"。，；：）]|[a-zA-Z]{2,}|\p{Script=Han})$/u.test(part) &&
+      !/(?:^|[^\p{L}])(?:cm|mm|km|nm|[μµu]m|ms|kg|mol|Hz|eV|Pa|[A-Z][a-z]?)$/u.test(
+        part,
+      )
+    ) {
+      let j = i + 1;
+      while (j < line.length && raised(line[j]) && near(line[j - 1], line[j]))
+        j++;
+      const run = line
+        .slice(i + 1, j)
+        .map((s) => s.text)
+        .join("")
+        .replace(/\s+/g, "");
+      const list =
+        run.startsWith("[") && run.endsWith("]") ? run.slice(1, -1) : run;
+      if (/^[1-9]\d{0,2}(?:[,，–-][1-9]\d{0,2})*$/.test(list)) {
+        part += "[" + list + "]";
+        i = j - 1;
+      }
+    }
+    parts.push(part);
+  }
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+function joinSpans(spans: TextSpan[], label?: string) {
+  const prose = proseLabel(label);
+  const lines = readingLines(spans, prose);
+  return prose ? lines.map(proseLine).join(" ") : spanText(lines.flat());
 }
 function spanText(spans: TextSpan[]) {
   return spans
@@ -458,7 +528,8 @@ export function readingRegions(
   const blocks = composed.flatMap((region, i): ReadingRegion[] => {
     const group = final.groups[i];
     if (!group.length) return [{ ...region, text: "" }];
-    const lines = readingLines(group);
+    const prose = proseLabel(region.label);
+    const lines = readingLines(group, prose);
     // Assign spans before splitting so competing regions cannot claim a row twice.
     if (region.label === "content") {
       const split = lines.length > 1;
@@ -480,7 +551,10 @@ export function readingRegions(
       return [block];
     }
     const ordered = lines.flat();
-    const block: ReadingRegion = { ...region, text: spanText(ordered) };
+    const block: ReadingRegion = {
+      ...region,
+      text: prose ? lines.map(proseLine).join(" ") : spanText(ordered),
+    };
     if (ocr) retainOcrLines(block, ordered, ocr);
     return [block];
   });
