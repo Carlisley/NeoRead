@@ -276,7 +276,7 @@ const StaticBlock = memo(function StaticBlock({
   literalHtml,
 }: {
   text: string;
-  citationBlockId?: string;
+  citationBlockId?: string | null;
   generating: boolean;
   literalHtml: boolean;
 }) {
@@ -310,7 +310,7 @@ function StaticMarkdown({
   content: string;
   generating: boolean;
   global: boolean;
-  citationBlockId?: string;
+  citationBlockId?: string | null;
   literalHtml: boolean;
 }) {
   const blocks = useMemo(() => {
@@ -363,7 +363,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({
   generating?: boolean;
   reducedMotion?: boolean;
   animated?: boolean;
-  citationBlockId?: string;
+  citationBlockId?: string | null;
   literalHtml?: boolean;
   /** Render managed `assets/…` images from paper notes and annotations. */
   noteImages?: boolean;

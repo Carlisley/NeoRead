@@ -287,3 +287,23 @@ it("shows a repaired reflow sentence as plain text that keeps its links", async 
     .click();
   expect(visit).toHaveBeenCalledWith("b1", "7");
 });
+
+it("typesets citations in a reading block without navigation or new anchors", async () => {
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <MessageMarkdown
+          content="See Fig. 2 and [2–4]."
+          citationBlockId={null}
+        />,
+      ),
+    );
+    expect(host.querySelector("sup.reading-citation")?.textContent).toBe(
+      "[2–4]",
+    );
+    expect(host.querySelector("a")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

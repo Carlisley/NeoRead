@@ -38,7 +38,7 @@ function MessageMarkdown({
       <ReadingLinkNavigation.Provider value={onCitation}>
         <Markdown
           content={content}
-          citationBlockId={onCitation ? blockId : undefined}
+          citationBlockId={onCitation || !blockId ? blockId : null}
         />
       </ReadingLinkNavigation.Provider>
     </Suspense>

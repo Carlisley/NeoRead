@@ -26,9 +26,14 @@ const citationPattern = /\[(\d+(?:\s*[,，–-]\s*\d+)*)\]/g;
 const maxExpandedRange = 20;
 
 // Work on parsed Markdown text nodes so code, links and math stay untouched.
-export function remarkReadingCitations({ blockId }: { blockId?: string }) {
+// null typesets a reading block without navigation; undefined is ordinary chat.
+export function remarkReadingCitations({
+  blockId,
+}: {
+  blockId?: string | null;
+}) {
   return (tree: Root) => {
-    if (!blockId) return;
+    if (blockId === undefined) return;
     visit(tree, (node, index, parent) => {
       if (node.type === "link" || node.type === "linkReference") return SKIP;
       if (node.type !== "text" || !parent || index === undefined) return;
@@ -40,32 +45,40 @@ export function remarkReadingCitations({ blockId }: { blockId?: string }) {
     });
   };
 }
-function readingParts(value: string, blockId: string) {
+function readingParts(value: string, blockId: string | null) {
   const figures = figureReferences(value);
   if (!figures.length) return citationParts(value, blockId);
   const parts: PhrasingContent[] = [];
   let start = 0;
   for (const figure of figures) {
     const before = value.slice(start, figure.index);
-    parts.push(...(citationParts(before, blockId) ?? [text(before)]), {
-      type: "link",
-      url: citationHref(blockId, `figure:${figure.label}`),
-      children: [text(figure.text)],
-    });
+    parts.push(
+      ...(citationParts(before, blockId) ?? [text(before)]),
+      blockId === null
+        ? text(figure.text)
+        : {
+            type: "link",
+            url: citationHref(blockId, `figure:${figure.label}`),
+            children: [text(figure.text)],
+          },
+    );
     start = figure.index + figure.text.length;
   }
   const after = value.slice(start);
   parts.push(...(citationParts(after, blockId) ?? [text(after)]));
   return parts;
 }
-function citationParts(value: string, blockId: string) {
+function citationParts(value: string, blockId: string | null) {
   const parts: PhrasingContent[] = [];
   let start = 0;
   for (const match of value.matchAll(citationPattern)) {
     parts.push(text(value.slice(start, match.index)), {
       type: "emphasis",
       data: { hName: "sup", hProperties: { className: ["reading-citation"] } },
-      children: [text("["), ...citationList(match[1], blockId), text("]")],
+      children:
+        blockId === null
+          ? [text(match[0])]
+          : [text("["), ...citationList(match[1], blockId), text("]")],
     });
     start = match.index + match[0].length;
   }
