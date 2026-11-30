@@ -21,7 +21,10 @@ export function citationHref(blockId: string, label: string) {
   return `#neoread-citation?${new URLSearchParams({ block: blockId, label })}`;
 }
 
-const citationPattern = /\[(\d+(?:\s*[,，–-]\s*\d+)*)\]/g;
+const citationPattern = /\[([1-9]\d*(?:\s*[,，–-]\s*[1-9]\d*)*)\]/g;
+// Snake-case identifiers right before "[1]" (e.g. my_list[1]) are code indices.
+const isCodeIndex = (value: string, index: number) =>
+  /[A-Za-z0-9_]*_[A-Za-z0-9_]*$/.test(value.slice(0, index));
 // Longer spans are more likely years or misreads than citation runs.
 const maxExpandedRange = 20;
 
@@ -72,6 +75,7 @@ function citationParts(value: string, blockId: string | null) {
   const parts: PhrasingContent[] = [];
   let start = 0;
   for (const match of value.matchAll(citationPattern)) {
+    if (isCodeIndex(value, match.index)) continue;
     parts.push(text(value.slice(start, match.index)), {
       type: "emphasis",
       data: { hName: "sup", hProperties: { className: ["reading-citation"] } },
@@ -124,6 +128,7 @@ export function readingLinkGroups(value: string) {
   const citations = (part: string) => {
     let start = 0;
     for (const match of part.matchAll(citationPattern)) {
+      if (isCodeIndex(part, match.index)) continue;
       push(part.slice(start, match.index));
       groups.push({
         superscript: true,

@@ -294,14 +294,17 @@ it("typesets citations in a reading block without navigation or new anchors", as
     await act(async () =>
       root.render(
         <MessageMarkdown
-          content="See Fig. 2 and [2–4]."
+          content="See Fig. 2, arr[0], my_list[1] and [2–4]."
           citationBlockId={null}
         />,
       ),
     );
-    expect(host.querySelector("sup.reading-citation")?.textContent).toBe(
-      "[2–4]",
-    );
+    expect(
+      Array.from(
+        host.querySelectorAll("sup.reading-citation"),
+        (el) => el.textContent,
+      ),
+    ).toEqual(["[2–4]"]);
     expect(host.querySelector("a")).toBeNull();
   } finally {
     await act(async () => root.unmount());

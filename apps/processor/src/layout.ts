@@ -238,7 +238,7 @@ function proseHeight(spans: TextSpan[]) {
   return 0;
 }
 const proseLabel = (label?: string) =>
-  ["text", "abstract", "aside_text"].includes(label ?? "");
+  ["text", "abstract", "aside_text", "figure_title"].includes(label ?? "");
 function proseLine(line: TextSpan[]) {
   const height = proseHeight(line);
   const mids = line
@@ -247,23 +247,26 @@ function proseLine(line: TextSpan[]) {
     .sort((a, b) => a - b);
   const mid = mids[Math.floor(mids.length / 2)];
   const raised = (s: TextSpan) =>
+    mid !== undefined &&
     s.bounds.height < 0.85 * height &&
     s.bounds.y + s.bounds.height / 2 < mid - 0.08 * height;
+  // Measure adjacency against body line height rather than the previous span's
+  // width so narrow punctuation spans (".", ",") still attach to raised marks.
   const near = (a: TextSpan, b: TextSpan) =>
-    b.bounds.x - a.bounds.x - a.bounds.width <=
-    (0.8 * a.bounds.width) / Math.max(1, a.text.trim().length);
+    b.bounds.x - a.bounds.x - a.bounds.width <= 0.65 * height;
   const parts: string[] = [];
   for (let i = 0; i < line.length; i++) {
     const anchor = line[i];
     let part = anchor.text.trim();
-    // Require a prose ending. Short variables, SI units and chemical ions
-    // (e.g. Ca²⁺) are not evidence of a bibliographic reference.
+    // Require a prose ending. Short variables, SI units and common metal ions
+    // (e.g. Ca²⁺) are not evidence of a bibliographic reference, while two-letter
+    // author surnames (Li, He, Wu, Ma, ...) must remain eligible.
     if (
       i + 1 < line.length &&
       !raised(anchor) &&
       near(anchor, line[i + 1]) &&
       /(?:[.,;:!?)”"。，；：）]|[a-zA-Z]{2,}|\p{Script=Han})$/u.test(part) &&
-      !/(?:^|[^\p{L}])(?:cm|mm|km|nm|[μµu]m|ms|kg|mol|Hz|eV|Pa|[A-Z][a-z]?)$/u.test(
+      !/(?:^|[^\p{L}])(?:cm|mm|km|nm|[μµu]m|ms|kg|mol|Hz|eV|Pa|Ca|Mg|Fe|Cu|Zn|Na|Ba|Al)$/u.test(
         part,
       )
     ) {

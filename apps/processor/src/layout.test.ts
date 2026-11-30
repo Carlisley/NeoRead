@@ -402,6 +402,27 @@ describe("raised bibliography numbers in prose", () => {
     expect(extract("prior work", ["1", ",", "2"])).toBe("prior work[1,2]");
     expect(extract("模型", ["1–3"])).toBe("模型[1–3]");
     expect(extract("as reported", ["[1]"])).toBe("as reported[1]");
+    expect(extract("proposed by Li", ["1"])).toBe("proposed by Li[1]");
+    expect(extract("He", ["2", ",", "3"])).toBe("He[2,3]");
+    expect(extract("Figure 1: adapted from Smith", ["12"], 0.295, "figure_title")).toBe(
+      "Figure 1: adapted from Smith[12]",
+    );
+  });
+  it("handles narrow punctuation spans and kerning gaps inside split citation runs", () => {
+    const region = {
+      label: "text",
+      order: 0,
+      confidence: 1,
+      bounds: { x: 0, y: 0, width: 1, height: 1 },
+    };
+    const spans = [
+      { text: "results", bounds: { x: 0.1, y: 0.3, width: 0.12, height: 0.04 } },
+      { text: ".", bounds: { x: 0.22, y: 0.3, width: 0.004, height: 0.04 } },
+      { text: "1", bounds: { x: 0.232, y: 0.295, width: 0.01, height: 0.02 } },
+      { text: ",", bounds: { x: 0.242, y: 0.295, width: 0.003, height: 0.02 } },
+      { text: "2", bounds: { x: 0.252, y: 0.295, width: 0.01, height: 0.02 } },
+    ];
+    expect(assignText([region], spans).texts[0]).toBe("results .[1,2]");
   });
   it("rejects subscripts, distant marks, list prefixes, quantities and non-prose blocks", () => {
     for (const anchor of ["10", "x", "rate R", "cm", "m", "s", "Ca", "x +"])
