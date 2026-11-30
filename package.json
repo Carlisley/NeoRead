@@ -15,7 +15,7 @@
     "test:go": "cd apps/server && go test ./...",
     "api:generate": "openapi-typescript docs/openapi.yaml -o packages/api-client/src/schema.d.ts",
     "format": "prettier --write apps/web/src apps/desktop packages docs scripts",
-    "postinstall": "node scripts/prepare-assets.mjs",
+    "postinstall": "node scripts/prepare-assets.mjs --pdf-only",
     "build:processor": "pnpm --filter @neoread/processor build",
     "package": "node scripts/package.mjs",
     "package:dir": "node scripts/package.mjs --dir",

@@ -12,6 +12,8 @@ apps/web/public/pdf-assets/
 
 apps/desktop/staging/
 apps/processor/models/
+apps/server/assets/ecdict.sqlite
+apps/server/assets/.ecdict-*
 release/
 .claude/
 /.agents/skills/*

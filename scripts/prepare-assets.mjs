@@ -22,3 +22,8 @@ await rm(
   new URL("../apps/web/public/pdf-assets/export-fonts/", import.meta.url),
   { recursive: true, force: true },
 );
+
+if (!process.argv.includes("--pdf-only")) {
+  const { prepareDictionary } = await import("./prepare-dict.mjs");
+  await prepareDictionary();
+}

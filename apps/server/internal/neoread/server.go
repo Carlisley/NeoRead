@@ -30,7 +30,8 @@ import (
 )
 
 type Server struct {
-	selectionCache selectionTranslationCache
+	selectionCache         selectionTranslationCache
+	selectionDict          selectionDictionary
 	startupSettings        json.RawMessage
 	processingReady        <-chan struct{}
 	chatReservations       map[string]bool
@@ -69,26 +70,26 @@ type Server struct {
 	processingMu           sync.Mutex
 	// processingWakes counts wakeProcessing runs, so work that hit a provider
 	// rejection can tell whether the user changed a connection meanwhile.
-	processingWakes        atomic.Uint64
-	bookLayout             bookLayoutState
-	ocrDownload            ocrDownload
-	ocrProbes              ocrProbes
-	processingControlMu    sync.Mutex
-	activeProcessing       map[string]*documentTask
-	blockedProcessing      map[string]bool
-	agyStatusCache         agyStatusCache
-	modelMu                sync.Mutex
-	modelCache             map[string]modelCatalogEntry
-	modelLoads             map[string]*modelCatalogLoad
-	paperRefresh           paperRefreshState
-	paperTitleBackfill      atomic.Bool
-	scholarMu              sync.Mutex
-	scholar                *scholar.Client
-	journalRankMu          sync.Mutex
-	journalRankLast        time.Time
-	journalRankRequests    singleflight.Group
-	capabilityRecheckMu    sync.Mutex
-	capabilityRechecks     map[string]capabilityRecheck
+	processingWakes     atomic.Uint64
+	bookLayout          bookLayoutState
+	ocrDownload         ocrDownload
+	ocrProbes           ocrProbes
+	processingControlMu sync.Mutex
+	activeProcessing    map[string]*documentTask
+	blockedProcessing   map[string]bool
+	agyStatusCache      agyStatusCache
+	modelMu             sync.Mutex
+	modelCache          map[string]modelCatalogEntry
+	modelLoads          map[string]*modelCatalogLoad
+	paperRefresh        paperRefreshState
+	paperTitleBackfill  atomic.Bool
+	scholarMu           sync.Mutex
+	scholar             *scholar.Client
+	journalRankMu       sync.Mutex
+	journalRankLast     time.Time
+	journalRankRequests singleflight.Group
+	capabilityRecheckMu sync.Mutex
+	capabilityRechecks  map[string]capabilityRecheck
 }
 
 func NewServer(s *Store, token, web string) *Server { return &Server{Store: s, Token: token, Web: web} }
@@ -185,6 +186,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/libraries/papers/title-translations", s.backfillPaperTitles)
 	mux.HandleFunc("GET /api/processing", s.processingList)
 	mux.HandleFunc("POST /api/translate-selection", s.translateSelection)
+	mux.HandleFunc("GET /api/selection-translation/status", s.selectionTranslationStatus)
 	mux.HandleFunc("GET /api/overviews", s.listOverviewStatuses)
 	mux.HandleFunc("GET /api/documents/{id}/overview", s.getDocumentOverview)
 	mux.HandleFunc("POST /api/documents/{id}/overview", s.requestDocumentOverview)
@@ -1084,6 +1086,7 @@ func (s *Store) saveMessage(m Message) error {
 }
 
 func (s *Server) Close() {
+	s.selectionDict.close()
 	s.piLogins.Range(func(_, value any) bool {
 		if login, ok := value.(*piLoginSession); ok && login.cancel != nil {
 			login.cancel()

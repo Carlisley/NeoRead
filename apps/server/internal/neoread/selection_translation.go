@@ -63,10 +63,13 @@ type selectionDictEntry struct {
 	Terms []string `json:"terms"`
 }
 type selectionTranslationOutput struct {
-	Text   string               `json:"text"`
-	Source string               `json:"source"`
-	Dict   []selectionDictEntry `json:"dict,omitempty"`
-	Cached bool                 `json:"cached,omitempty"`
+	Text     string               `json:"text"`
+	Source   string               `json:"source"`
+	Dict     []selectionDictEntry `json:"dict,omitempty"`
+	Word     string               `json:"word,omitempty"`
+	Phonetic string               `json:"phonetic,omitempty"`
+	Lemma    string               `json:"lemma,omitempty"`
+	Cached   bool                 `json:"cached,omitempty"`
 }
 type selectionCacheEntry struct {
 	key     string

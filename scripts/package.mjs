@@ -112,6 +112,9 @@ await cp(
   console.warn("NeoRead.dotm is missing; the Word plugin is not packaged."),
 );
 await mkdir(join(staging, "bin"));
+for (const resource of ["ecdict.sqlite", "ecdict-LICENSE.txt"]) {
+  await cp(join(desktop, "bin", resource), join(staging, "bin", resource));
+}
 for (const name of ["neoread-server", "neoread"]) {
   const binary = `${name}${process.platform === "win32" ? ".exe" : ""}`;
   await cp(join(desktop, "bin", binary), join(staging, "bin", binary));
