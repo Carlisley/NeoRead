@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func (s *Server) activeNoteImageDocument(w http.ResponseWriter, documentID string) bool {
+func (s *Server) activeAttachmentDocument(w http.ResponseWriter, documentID string) bool {
 	var active bool
 	err := s.Store.DB.QueryRow("SELECT deleted_at='' FROM documents WHERE id=?", documentID).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !active {
@@ -30,7 +30,7 @@ func (s *Server) activeNoteImageDocument(w http.ResponseWriter, documentID strin
 
 func (s *Server) uploadNoteImage(w http.ResponseWriter, r *http.Request) {
 	documentID := r.PathValue("id")
-	if !s.activeNoteImageDocument(w, documentID) {
+	if !s.activeAttachmentDocument(w, documentID) {
 		return
 	}
 	if r.ContentLength > maxNoteImageBytes {
@@ -102,7 +102,7 @@ func (s *Server) uploadNoteImage(w http.ResponseWriter, r *http.Request) {
 		cancelled()
 		return
 	}
-	if !s.activeNoteImageDocument(w, documentID) {
+	if !s.activeAttachmentDocument(w, documentID) {
 		return
 	}
 	defer s.Store.cleanupAttachmentFile(hash)

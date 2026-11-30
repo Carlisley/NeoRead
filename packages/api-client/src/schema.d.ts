@@ -125,6 +125,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{id}/chat-attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload an image, text file, or PDF to a chat draft */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved draft attachment */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImageAttachment"];
+                    };
+                };
+                /** @description Invalid upload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Document unavailable */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Attachment too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unsupported file format */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unreadable file or PDF without extractable text */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description PDF worker unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/chat-attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attachment: string;
+            };
+            cookie?: never;
+        };
+        /** Preview a document-scoped chat attachment */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachment: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image bytes or extracted text */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatAttachmentText"];
+                        "image/png": string;
+                        "image/jpeg": string;
+                        "image/webp": string;
+                        "image/gif": string;
+                    };
+                };
+                /** @description Attachment or document not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Remove an unsent chat attachment */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachment: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Attachment or document not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Attachment already sent */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{id}/note-images": {
         parameters: {
             query?: never;
@@ -5942,6 +6119,31 @@ export interface components {
             /** @description True only after the user confirms replacing the existing file. */
             overwrite: boolean;
         };
+        ImageAttachment: {
+            id: string;
+            label: string;
+            caption?: string;
+            name?: string;
+            mimeType?: string;
+            page: number;
+            sizeBytes?: number;
+            extractedPages?: number;
+            charCount?: number;
+            truncated?: boolean;
+            /** @enum {unknown} */
+            kind?: "block" | "image" | "text" | "pdf";
+        };
+        ChatAttachmentText: {
+            id: string;
+            name: string;
+            text: string;
+            pages: number;
+            extractedPages: number;
+            charCount: number;
+            truncated: boolean;
+            /** @enum {unknown} */
+            kind: "text" | "pdf";
+        };
         Message: {
             id: string;
             documentId: string;
@@ -5956,12 +6158,7 @@ export interface components {
             context?: string;
             /** @description Original reading position at send time, retained independently of current navigation and source citations. */
             readingLocation?: components["schemas"]["DocumentLocation"];
-            attachments?: {
-                id: string;
-                page: number;
-                label: string;
-                caption?: string;
-            }[];
+            attachments?: components["schemas"]["ImageAttachment"][];
             references?: {
                 text: string;
                 /** @enum {unknown} */

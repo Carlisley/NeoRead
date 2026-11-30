@@ -1,3 +1,4 @@
+import { diagnosticRoute } from "../../neoread-core/src/diagnostics";
 import { reportDiagnostic } from "./diagnostics";
 
 export interface AttachmentUploadOptions {
@@ -24,7 +25,7 @@ export function uploadAttachment<T>(
       reportDiagnostic({
         level: error ? "error" : "info",
         event: "api.finish",
-        route: "/api/documents/:id/attachments",
+        route: diagnosticRoute(path),
         method: "POST",
         status: xhr.status || undefined,
       });

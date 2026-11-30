@@ -345,8 +345,9 @@ func (s *Server) epubCorpus(ctx context.Context, d Document, c *documentCorpus) 
 }
 
 type extractedPDF struct {
-	TotalPages int `json:"totalPages"`
-	Pages      []struct {
+	TotalPages    int  `json:"totalPages"`
+	TextTruncated bool `json:"textTruncated"`
+	Pages         []struct {
 		Page  int `json:"page"`
 		Spans []struct {
 			Text   string                                `json:"text"`

@@ -89,6 +89,21 @@ export function blockImageURL(
     `assets/${encodeURIComponent(blockId)}.png${revision ? `?v=${encodeURIComponent(revision)}` : ""}`,
   );
 }
+export function chatAttachmentURL(documentId: string, attachmentId: string) {
+  return publicationURL(
+    documentId,
+    `neoread-chat-images/${encodeURIComponent(attachmentId)}`,
+  );
+}
+
+function chatAttachmentPath(documentId: string, attachmentId?: string) {
+  const path = `/api/documents/${encodeURIComponent(documentId)}/chat-attachments`;
+  return attachmentId === undefined
+    ? path
+    : `${path}/${encodeURIComponent(attachmentId)}`;
+}
+
+export type ChatAttachmentText = components["schemas"]["ChatAttachmentText"];
 export const client = createClient<paths>();
 client.use({
   onRequest({ request }) {
@@ -243,6 +258,27 @@ export function isNoteImagePath(path: string): boolean {
 }
 
 export const api = {
+  uploadChatAttachment: (
+    id: string,
+    file: File,
+    options?: AttachmentUploadOptions,
+  ) =>
+    uploadAttachment<components["schemas"]["ImageAttachment"]>(
+      chatAttachmentPath(id),
+      sessionToken,
+      file,
+      options,
+    ),
+  deleteChatAttachment: (id: string, attachmentId: string) =>
+    request<void>(chatAttachmentPath(id, attachmentId), { method: "DELETE" }),
+  readChatAttachmentText: (
+    id: string,
+    attachmentId: string,
+    signal?: AbortSignal,
+  ) =>
+    request<ChatAttachmentText>(chatAttachmentPath(id, attachmentId), {
+      signal,
+    }),
   uploadNoteImage: (id: string, file: Blob) =>
     request<{ path: string }>(
       `/api/documents/${encodeURIComponent(id)}/note-images`,

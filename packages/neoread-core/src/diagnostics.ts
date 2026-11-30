@@ -147,6 +147,7 @@ export function diagnosticRoute(path: string): string {
     "documents",
     "annotations",
     "note-images",
+    "chat-attachments",
     "migrate-legacy",
     "chat",
     "messages",

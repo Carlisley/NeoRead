@@ -175,6 +175,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/documents/{id}/attachments/{attachment}", s.deletePaperAttachment)
 	mux.HandleFunc("GET /api/documents/{id}/attachments/{attachment}/file", s.downloadPaperAttachment)
 	mux.HandleFunc("PUT /api/documents/{id}/note", s.saveDocumentNote)
+	mux.HandleFunc("POST /api/documents/{id}/chat-attachments", s.uploadChatAttachment)
+	mux.HandleFunc("GET /api/documents/{id}/chat-attachments/{attachment}", s.getChatAttachment)
+	mux.HandleFunc("DELETE /api/documents/{id}/chat-attachments/{attachment}", s.deleteChatAttachment)
 	mux.HandleFunc("POST /api/documents/{id}/note-images", s.uploadNoteImage)
 	mux.HandleFunc("GET /api/note-images/{name}", s.downloadNoteImage)
 	mux.HandleFunc("POST /api/documents/{id}/metadata/lookup", s.lookupMetadata)
@@ -909,6 +912,10 @@ func (s *Server) resource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("resource")
+	if attachmentID, ok := strings.CutPrefix(name, "neoread-chat-images/"); ok && chatAttachmentKind(attachmentID) == "image" {
+		s.serveChatAttachment(w, r, d.ID, attachmentID)
+		return
+	}
 	if name == coverResource {
 		s.documentCover(w, r, d)
 		return
@@ -1072,8 +1079,7 @@ func (s *Store) saveMessage(m Message) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.Exec("INSERT INTO messages VALUES(?,?,?,?)", m.ID, m.DocumentID, string(b), m.CreatedAt)
-	return err
+	return s.insertMessage(m, b)
 }
 
 func (s *Server) Close() {

@@ -203,6 +203,14 @@ func (s *Server) updateChatSession(w http.ResponseWriter, r *http.Request) {
 // provider conversations. Annotations keep their text but lose the link to a
 // deleted answer; usage records are kept so totals stay accurate.
 func (s *Server) deleteChatSession(w http.ResponseWriter, r *http.Request) {
+	clean := false
+	defer func() {
+		if clean {
+			s.importMu.Lock()
+			defer s.importMu.Unlock()
+			s.Store.drainAttachmentCleanup()
+		}
+	}()
 	s.chatMu.Lock()
 	defer s.chatMu.Unlock()
 	v, err := s.Store.chatSession(r.PathValue("id"), r.PathValue("session"))
@@ -219,6 +227,7 @@ func (s *Server) deleteChatSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "无法删除会话")
 		return
 	}
+	clean = true
 	s.diagnosticEvent(slog.LevelInfo, "chat.session.deleted", "documentId", v.DocumentID, "sessionId", v.ID)
 	respond(w, 200, map[string]bool{"ok": true})
 }

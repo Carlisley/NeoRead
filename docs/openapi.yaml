@@ -201,6 +201,138 @@
                 },
             },
         },
+      "/api/documents/{id}/chat-attachments":
+        {
+          "parameters":
+            [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+          "post":
+            {
+              "summary": "Upload an image, text file, or PDF to a chat draft",
+              "requestBody":
+                {
+                  "required": true,
+                  "content":
+                    {
+                      "multipart/form-data":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "file":
+                                    { "type": "string", "format": "binary" },
+                                },
+                              "required": ["file"],
+                            },
+                        },
+                    },
+                },
+              "responses":
+                {
+                  "201":
+                    {
+                      "description": "Saved draft attachment",
+                      "content":
+                        {
+                          "application/json":
+                            {
+                              "schema":
+                                {
+                                  "$ref": "#/components/schemas/ImageAttachment",
+                                },
+                            },
+                        },
+                    },
+                  "400": { "description": "Invalid upload" },
+                  "404": { "description": "Document unavailable" },
+                  "413": { "description": "Attachment too large" },
+                  "415": { "description": "Unsupported file format" },
+                  "422":
+                    {
+                      "description": "Unreadable file or PDF without extractable text",
+                    },
+                  "503": { "description": "PDF worker unavailable" },
+                },
+            },
+        },
+      "/api/documents/{id}/chat-attachments/{attachment}":
+        {
+          "parameters":
+            [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+              {
+                "name": "attachment",
+                "in": "path",
+                "required": true,
+                "schema": { "type": "string" },
+              },
+            ],
+          "get":
+            {
+              "summary": "Preview a document-scoped chat attachment",
+              "responses":
+                {
+                  "200":
+                    {
+                      "description": "Image bytes or extracted text",
+                      "content":
+                        {
+                          "application/json":
+                            {
+                              "schema":
+                                {
+                                  "$ref": "#/components/schemas/ChatAttachmentText",
+                                },
+                            },
+                          "image/png":
+                            {
+                              "schema":
+                                { "type": "string", "format": "binary" },
+                            },
+                          "image/jpeg":
+                            {
+                              "schema":
+                                { "type": "string", "format": "binary" },
+                            },
+                          "image/webp":
+                            {
+                              "schema":
+                                { "type": "string", "format": "binary" },
+                            },
+                          "image/gif":
+                            {
+                              "schema":
+                                { "type": "string", "format": "binary" },
+                            },
+                        },
+                    },
+                  "404": { "description": "Attachment or document not found" },
+                },
+            },
+          "delete":
+            {
+              "summary": "Remove an unsent chat attachment",
+              "responses":
+                {
+                  "204": { "description": "Removed" },
+                  "404": { "description": "Attachment or document not found" },
+                  "409": { "description": "Attachment already sent" },
+                },
+            },
+        },
       "/api/documents/{id}/note-images":
         {
           "parameters":
@@ -7028,6 +7160,51 @@
               }
             ]
           },
+          "ImageAttachment":
+            {
+              "type": "object",
+              "properties":
+                {
+                  "id": { "type": "string" },
+                  "label": { "type": "string" },
+                  "caption": { "type": "string" },
+                  "name": { "type": "string" },
+                  "mimeType": { "type": "string" },
+                  "page": { "type": "integer" },
+                  "sizeBytes": { "type": "integer" },
+                  "extractedPages": { "type": "integer" },
+                  "charCount": { "type": "integer" },
+                  "truncated": { "type": "boolean" },
+                  "kind": { "enum": ["block", "image", "text", "pdf"] },
+                },
+              "required": ["id", "page", "label"],
+            },
+          "ChatAttachmentText":
+            {
+              "type": "object",
+              "properties":
+                {
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "text": { "type": "string" },
+                  "pages": { "type": "integer" },
+                  "extractedPages": { "type": "integer" },
+                  "charCount": { "type": "integer" },
+                  "truncated": { "type": "boolean" },
+                  "kind": { "enum": ["text", "pdf"] },
+                },
+              "required":
+                [
+                  "id",
+                  "name",
+                  "text",
+                  "pages",
+                  "extractedPages",
+                  "charCount",
+                  "truncated",
+                  "kind",
+                ],
+            },
           "Message":
             {
               "type": "object",
@@ -7057,18 +7234,7 @@
                   "attachments":
                     {
                       "type": "array",
-                      "items":
-                        {
-                          "type": "object",
-                          "properties":
-                            {
-                              "id": { "type": "string" },
-                              "page": { "type": "integer" },
-                              "label": { "type": "string" },
-                              "caption": { "type": "string" },
-                            },
-                          "required": ["id", "page", "label"],
-                        },
+                      "items": { "$ref": "#/components/schemas/ImageAttachment" },
                     },
                   "references":
                     {

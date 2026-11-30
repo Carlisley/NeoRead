@@ -725,6 +725,13 @@ export interface ImageAttachment {
   page: number;
   label: string;
   caption?: string;
+  kind?: "block" | "image" | "text" | "pdf";
+  name?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  extractedPages?: number;
+  truncated?: boolean;
+  charCount?: number;
 }
 export interface ToolActivity {
   id: string;

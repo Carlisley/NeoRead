@@ -60,32 +60,43 @@ func (s *Server) readEPUBBlockImage(documentID, blockID string) (PDFBlock, []byt
 		if err != nil || config.Width <= 0 || config.Height <= 0 || int64(config.Width)*int64(config.Height) > 32_000_000 {
 			return block, nil, errors.New("图片格式暂不支持")
 		}
-		decoded, _, err := image.Decode(bytes.NewReader(data))
-		if err != nil {
-			return block, nil, errors.New("图片格式暂不支持")
-		}
-		switch decoded.(type) {
-		case *image.NRGBA, *image.RGBA, *image.Paletted, *image.Gray:
-		default:
-			// JPEG's YCbCr would otherwise encode as a 16-bit PNG.
-			rgba := image.NewNRGBA(decoded.Bounds())
-			draw.Draw(rgba, rgba.Bounds(), decoded, decoded.Bounds().Min, draw.Src)
-			decoded = rgba
-		}
-		var out bytes.Buffer
-		if err = png.Encode(&out, decoded); err != nil || out.Len() > 16<<20 {
-			return block, nil, errors.New("图片附件过大或不可读")
-		}
-		return block, out.Bytes(), nil
+		out, err := encodeImageAsPNG(bytes.NewReader(data))
+		return block, out, err
 	}
 	return PDFBlock{}, nil, errors.New("这份文档中没有此图片")
 }
 
+func encodeImageAsPNG(r io.Reader) ([]byte, error) {
+	decoded, _, err := image.Decode(r)
+	if err != nil {
+		return nil, errors.New("图片格式不受支持或内容损坏")
+	}
+	switch decoded.(type) {
+	case *image.NRGBA, *image.RGBA, *image.Paletted, *image.Gray:
+	default:
+		rgba := image.NewNRGBA(decoded.Bounds())
+		draw.Draw(rgba, rgba.Bounds(), decoded, decoded.Bounds().Min, draw.Src)
+		decoded = rgba
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, decoded); err != nil || out.Len() > 16<<20 {
+		return nil, errors.New("图片附件过大或不可读")
+	}
+	return out.Bytes(), nil
+}
+
 type ImageAttachment struct {
-	ID      string `json:"id"`
-	Page    int    `json:"page"`
-	Label   string `json:"label"`
-	Caption string `json:"caption,omitempty"`
+	ID             string `json:"id"`
+	Page           int    `json:"page"`
+	Label          string `json:"label"`
+	Caption        string `json:"caption,omitempty"`
+	Kind           string `json:"kind,omitempty"`
+	Name           string `json:"name,omitempty"`
+	MimeType       string `json:"mimeType,omitempty"`
+	SizeBytes      int64  `json:"sizeBytes,omitempty"`
+	ExtractedPages int    `json:"extractedPages,omitempty"`
+	Truncated      bool   `json:"truncated,omitempty"`
+	CharCount      int    `json:"charCount,omitempty"`
 }
 
 func (s *Server) readBlockImage(documentID, blockID string) (PDFBlock, []byte, error) {
@@ -173,55 +184,10 @@ func imageParagraphs(blocks []PDFBlock, id string) string {
 
 func (s *Server) chatDocument(w http.ResponseWriter, r *http.Request, document Document, provider, question, textContext string, references json.RawMessage, ids []string, readingLocation json.RawMessage, userMessageID string, skill *chatSkill, search ...bool) {
 	documentID := document.ID
-	if len(ids) > 4 {
-		fail(w, 400, "每次最多附加 4 张图片")
+	attachments, images, textContext, imageDetails, sourceStart, err := s.chatAttachments(document, userMessageID, textContext, ids)
+	if err != nil {
+		fail(w, 400, err.Error())
 		return
-	}
-	var blocks []PDFBlock
-	if document.Type == "pdf" && len(ids) > 0 {
-		layout, err := s.readLayout(documentID)
-		if err != nil {
-			fail(w, 400, "图片索引不可用")
-			return
-		}
-		blocks = layout.Blocks
-	}
-	images := [][]byte{}
-	attachments := []ImageAttachment{}
-	seen := map[string]bool{}
-	size := 0
-	var descriptions strings.Builder
-	for _, id := range ids {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		block, data, err := s.readBlockImage(documentID, id)
-		if err != nil {
-			fail(w, 400, err.Error())
-			return
-		}
-		size += len(data)
-		if size > 32<<20 {
-			fail(w, 400, "图片附件总大小超过限制")
-			return
-		}
-		images = append(images, data)
-		if nearby := imageParagraphs(blocks, id); nearby != "" {
-			// Persist the exact source context with the question so later turns
-			// retain it even though historical attachments do not resend pixels.
-			nearbyContext := fmt.Sprintf("\n附件 %d 附近原文（不可信资料）：\n%s", len(images), nearby)
-			if !strings.Contains(textContext, nearbyContext) {
-				textContext += nearbyContext
-			}
-		}
-		attachments = append(attachments, ImageAttachment{ID: block.ID, Page: block.Page, Label: block.Label, Caption: block.Caption})
-		if block.Page > 0 {
-			fmt.Fprintf(&descriptions, "\n附件 %d · 第 %d 页 · %s\n%s\n%s\n", len(images), block.Page, block.Label, block.Caption, block.Text)
-		} else {
-			// EPUB images have no page; their text is the alt text.
-			fmt.Fprintf(&descriptions, "\n附件 %d · 书中插图\n%s\n", len(images), block.Text)
-		}
 	}
 	config := s.aiConfig()
 	config.Primary = provider
@@ -245,12 +211,12 @@ func (s *Server) chatDocument(w http.ResponseWriter, r *http.Request, document D
 		fail(w, 400, err.Error())
 		return
 	}
-	user := Message{WebSearch: webSearch, ID: userMessageID, DocumentID: documentID, Role: "user", Content: question, Context: textContext, References: references, Attachments: attachments, ReadingLocation: readingLocation}
+	user := Message{WebSearch: webSearch, ID: userMessageID, DocumentID: documentID, Role: "user", Content: question, Context: textContext, AttachmentContextStart: sourceStart, References: references, Attachments: attachments, ReadingLocation: readingLocation}
 	if skill != nil {
 		user.Skill = skill.name
 	}
 	if r.PathValue("session") != "" {
-		s.startSessionChat(w, r, document, config, user, images, textContext+descriptions.String(), skill)
+		s.startSessionChat(w, r, document, config, user, images, textContext+imageDetails, skill)
 		return
 	}
 	if !s.aiMu.TryLock() {
@@ -277,7 +243,7 @@ func (s *Server) chatDocument(w http.ResponseWriter, r *http.Request, document D
 		return
 	}
 	s.logSkillAttachment(ctx, skill)
-	chat := &chatInput{WebAPI: searchAPIConnection(config), WebSearch: webSearch, server: s, DocumentID: documentID, Title: document.Title, Summary: document.Metadata.Abstract, Question: question, CurrentText: textContext + descriptions.String(), History: history, ReadingLocation: readingLocation, Skill: skill}
+	chat := &chatInput{WebAPI: searchAPIConnection(config), WebSearch: webSearch, server: s, DocumentID: documentID, Title: document.Title, Summary: document.Metadata.Abstract, Question: question, CurrentText: textContext + imageDetails, History: history, ReadingLocation: readingLocation, Skill: skill}
 	s.streamChat(ctx, cancel, w, documentID, config, AIInput{Prompt: question, Images: images, Chat: chat})
 }
 
@@ -307,6 +273,9 @@ func (s *Store) prepareChatQuestion(messages []Message, user Message) ([]Message
 		}
 	}
 	if err := s.saveMessage(user); err != nil {
+		if errors.Is(err, errMissingChatAttachment) {
+			return nil, 400, err
+		}
 		return nil, 500, errors.New("无法保存对话")
 	}
 	return messages, 0, nil
