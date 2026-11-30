@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,7 +21,9 @@ import (
 
 const agyProviderID = "antigravity"
 
-func agyExecutable() (string, error) {
+var agyExecutable = defaultAgyExecutable
+
+func defaultAgyExecutable() (string, error) {
 	if path := os.Getenv("NEOREAD_AGY_BIN"); path != "" {
 		if !filepath.IsAbs(path) {
 			return "", errors.New("NEOREAD_AGY_BIN must be absolute")
@@ -68,6 +71,7 @@ func withAgySession(ctx context.Context, root, system string, command func(conte
 	defer os.RemoveAll(work)
 	cmd := command(ctx)
 	cmd.Dir = work
+	cmd.Stderr = io.Discard
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(strings.ToUpper(v), "NEOREAD_") {
 			cmd.Env = append(cmd.Env, v)

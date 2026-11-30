@@ -173,3 +173,18 @@ func TestAgyUnfinishedBatchDoesNotSaveRows(t *testing.T) {
 		t.Fatalf("unexpected completion: %+v, %v", attempt, err)
 	}
 }
+
+func TestAgyStatusIsolatedInUnitTests(t *testing.T) {
+	if os.Getenv("NEOREAD_TEST_AGY") == "1" {
+		t.Skip("live agy enabled")
+	}
+	s := NewServer(&Store{Root: t.TempDir()}, "token", "")
+	start := time.Now()
+	p := s.agyStatus(t.Context(), false, true)
+	if p.ID != agyProviderID || p.Installed || p.Authenticated {
+		t.Fatalf("unexpected status: %+v", p)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatalf("agyStatus unexpectedly slow: %v", time.Since(start))
+	}
+}

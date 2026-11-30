@@ -36,5 +36,15 @@ func TestMain(m *testing.M) {
 			return node, worker, err
 		}
 	}
+	if os.Getenv("NEOREAD_TEST_AGY") != "1" {
+		// Prevent ordinary unit tests from spawning a real local agy CLI when
+		// installed on PATH; explicit NEOREAD_AGY_BIN overrides still work.
+		agyExecutable = func() (string, error) {
+			if os.Getenv("NEOREAD_AGY_BIN") == "" {
+				return "", exec.ErrNotFound
+			}
+			return defaultAgyExecutable()
+		}
+	}
 	os.Exit(m.Run())
 }
