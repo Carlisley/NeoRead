@@ -12,6 +12,10 @@ import { readEmptyOCRStatus } from "./ocr-test-fixture";
 vi.mock("@neoread/api", () => ({
   api: {
     ocr: () => readEmptyOCRStatus(),
+    selectionTranslationStatus: vi.fn(async () => ({
+      dictAvailable: true,
+      dictEntries: 430_000,
+    })),
     connectorStatus: vi.fn(async () => ({ available: true })),
     paperRefreshStatus: vi.fn(async () => ({
       status: "idle",
