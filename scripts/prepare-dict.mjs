@@ -19,8 +19,10 @@ const databasePath = join(assets, "ecdict.sqlite");
 const commit = "39cfb9672c0906b63569e0453c2e6abfb9ab182a";
 const checksum =
   "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc";
-const version = 3;
-const headword = /^[a-z][a-z0-9'’.-]*(?: [a-z][a-z0-9'’.-]*){0,3}$/i;
+const version = 4;
+// Match the runtime's lookup scope: keeping longer phrases would displace
+// tens of thousands of entries the reader can actually look up.
+const headword = /^[a-z][a-z0-9'’.-]*(?: [a-z][a-z0-9'’.-]*)?$/i;
 const key = (word) => word.toLowerCase().replaceAll("’", "'");
 
 // CSV fields can contain commas, doubled quotes and literal newlines.
@@ -113,11 +115,15 @@ function build(path, csv) {
       !/\p{Script=Han}/u.test(translation)
     )
       continue;
-    // Prioritize curated/common entries, then usable headwords over longer
-    // phrases and entries that only contain user-contributed web glosses.
+    // Keep ranked headwords and marked technical terms ahead of uncategorized
+    // glosses so two-word phrases such as "inner product" survive the cap.
+    const technical = /(?:^|\\n|\n)\[(?!网络\])\p{Script=Han}{1,5}\]/u.test(
+      translation,
+    );
     const quality =
       (collins > 0 || oxford === "1" || tag !== "" ? 16 : 0) +
       (bnc > 0 || frq > 0 ? 8 : 0) +
+      (technical ? 8 : 0) +
       (translation.startsWith("[网络]") ? 0 : 4) +
       (display.includes(" ") ? 0 : 2) +
       (phonetic ? 1 : 0);

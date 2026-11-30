@@ -27,7 +27,7 @@
 
 ## 本地构建
 
-在目标平台、目标架构上安装 Go（版本见 `apps/server/go.mod`）、Node.js 22 和 pnpm 10.30.3，然后执行：
+在目标平台、目标架构上安装 Go（版本见 `apps/server/go.mod`）、Node.js 22.13 或更新版本和 pnpm 10.30.3，然后执行：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -41,7 +41,7 @@ pnpm package      # 构建 DMG 或 NSIS 安装包，并执行相同检查
 
 安装包包含 Electron、Go 服务、Web 资源、PDF 处理器的生产依赖及约 67 MB 的 PP-DocLayoutV3 FP16 版面权重。终端用户无需安装 Node.js、Go、Python 或 PaddlePaddle；首次版面解析即可离线运行。安装包附带 Pi worker，AI 翻译需要已配置且通过文本检测的连接。
 
-划词翻译随包附带约 34 MB 的 MIT ECDICT 英汉词库。`pnpm build` 和 `pnpm dev` 从固定版本的 CSV 构建，首次准备时校验下载内容的 SHA-256。离线构建可用 `NEOREAD_BUILD_ECDICT_DB` 指定已有的 `ecdict.sqlite` 文件。词典和许可文件装入应用的 `resources/bin`，不提交生成的数据库。
+划词翻译随包附带约 32 MB 的 MIT ECDICT 英汉词库。`pnpm build` 和 `pnpm dev` 从固定版本的 CSV 构建，首次准备时校验下载内容的 SHA-256。离线构建可用 `NEOREAD_BUILD_ECDICT_DB` 指定已有的 `ecdict.sqlite` 文件。词典和许可文件装入应用的 `resources/bin`，不提交生成的数据库。
 
 `pnpm package` 会先执行完整 `pnpm build`。PDF 处理器使用 workspace 锁文件部署为独立依赖目录，再裁剪其他平台的 ONNX 二进制；所有原生依赖必须来自当前 runner。临时 staging 和产物被 Git 忽略。
 

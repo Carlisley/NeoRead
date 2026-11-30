@@ -150,17 +150,22 @@ try {
   assert.equal(dictionaryStatus.dictAvailable, true, "Bundled dictionary failed to open");
   assert.ok(dictionaryStatus.dictEntries > 0, "Bundled dictionary is empty");
   if (!process.env.NEOREAD_BUILD_ECDICT_DB) {
-    const lookup = await fetch(ready.url + "/api/translate-selection", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ engine: "ai", text: "matrices", dictOnly: true }),
-      signal: AbortSignal.timeout(5000),
-    });
-    assert.equal(lookup.status, 200);
-    const result = await lookup.json();
-    assert.equal(result.source, "dict");
-    assert.equal(result.lemma, "matrix");
-    assert.ok(result.phonetic);
+    async function lookup(text) {
+      const response = await fetch(ready.url + "/api/translate-selection", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ engine: "ai", text, dictOnly: true }),
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(response.status, 200, `Bundled word missing: ${text}`);
+      const result = await response.json();
+      assert.equal(result.source, "dict");
+      return result;
+    }
+    const matrices = await lookup("matrices");
+    assert.equal(matrices.lemma, "matrix");
+    assert.ok(matrices.phonetic);
+    assert.match((await lookup("inner product")).text, /内积/);
   }
   const documents = await request("/api/documents");
   assert.equal(documents.status, 200);
