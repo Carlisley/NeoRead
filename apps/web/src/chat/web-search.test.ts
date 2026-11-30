@@ -13,6 +13,7 @@ it("uses saved search permissions independently of the chat model connection", (
     url: "https://api.keenable.ai",
     hasKey: false,
   };
+  expect(webSearchEnabled("antigravity", config)).toBe(false);
   for (const provider of ["api", "codex", "claude", "kimi"]) {
     expect(webSearchEnabled(provider, config)).toBe(true);
     expect(webSearchEnabled(provider, { ...config, provider: "" })).toBe(false);

@@ -231,6 +231,10 @@ func (s *Server) chatDocument(w http.ResponseWriter, r *http.Request, document D
 	}
 	s.diagnosticEvent(slog.LevelInfo, "web.search.permissions", "requestId", requestID(r.Context()), "provider", provider, "requested", webSearch, "enabled", webSearch && webSearchEnabled(config, provider), "configured", webSearchEnabled(config, provider))
 	if webSearch {
+		if provider == agyProviderID {
+			fail(w, 400, "Antigravity CLI 不支持联网搜索")
+			return
+		}
 		if err := validateWebSearchConfig(config); err != nil {
 			fail(w, 400, err.Error())
 			return

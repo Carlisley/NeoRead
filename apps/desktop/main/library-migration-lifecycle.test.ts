@@ -219,6 +219,9 @@ beforeEach(async ({ task }) => {
     installCitePlugin: vi.fn(),
     uninstallCitePlugin: vi.fn(),
   }));
+  vi.doMock("./agy-environment", () => ({
+    agyEnvironment: async (env: NodeJS.ProcessEnv) => env,
+  }));
   vi.doMock("node:child_process", () => ({ spawn: serverSpawn }));
   vi.doMock("node:fs/promises", () => ({
     readFile: vi.fn(),

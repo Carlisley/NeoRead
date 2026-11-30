@@ -13,6 +13,7 @@ import {
   nativeTheme,
   shell,
 } from "electron";
+import { agyEnvironment } from "./agy-environment";
 import { spawn, type ChildProcess } from "node:child_process";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -190,7 +191,7 @@ const commandLineHost = () => ({
   env: process.env,
 });
 async function startServer() {
-  const childEnv = process.env;
+  const childEnv = await agyEnvironment(process.env);
   serverToken = randomBytes(32).toString("hex");
   diagnostics?.logs.secrets.push(serverToken);
   diagnostics?.record("server.start_requested");

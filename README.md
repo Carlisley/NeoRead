@@ -12,7 +12,7 @@
   <img src="website/assets/screenshots/pdf-bilingual-ai.webp" alt="NeoRead 的 PDF 双语阅读界面：左侧目录，中间原文与译文，右侧 AI 助读" />
 </p>
 
-NeoRead 以 EPUB 和 PDF 为两种核心文档格式，将图书库与论文库分开管理，提供目录、搜索、双语对照、批注与 AI 助读。文档、阅读进度和笔记保存在本机。AI 由内置 Pi 运行。用户可以登录 ChatGPT、Claude 或 Kimi Code，也可以使用厂商 API Key 或自定义兼容接口。
+NeoRead 以 EPUB 和 PDF 为两种核心文档格式，将图书库与论文库分开管理，提供目录、搜索、双语对照、批注与 AI 助读。文档、阅读进度和笔记保存在本机。内置 Pi 支持账号和 API 连接，也可单独使用本机的 Antigravity CLI。用户可以登录 ChatGPT、Claude 或 Kimi Code，也可以使用厂商 API Key 或自定义兼容接口。
 
 可从[官网](https://neoread.app/)了解项目。新的 [GitHub 正式版](https://github.com/cynicalight/NeoRead/releases/latest)镜像官方 **NeoRead Pro** 安装包：Apple Silicon Mac 的 DMG（另有应用内更新 ZIP）与 Windows x64 的 EXE，暂不提供 Intel Mac 或 Linux 安装包。附件不是由本仓库构建的开源版；同页自动生成的源码归档仅包含公开源码，也可从源码运行。旧开源版的升级条件见[安装包与发版说明](docs/releasing.md)。
 
@@ -111,6 +111,8 @@ node apps/desktop/node_modules/electron/install.js
 AI 是可选功能。本地阅读、搜索和批注不需要登录 AI 账户。
 
 **通过账号接入**。在「设置 → Agent」里打开 ChatGPT、Claude 或 Kimi Code 卡片，然后按浏览器授权或设备验证码提示操作。连接使用对应厂商的订阅权限，最终可用的模型以该账号的检测结果为准。
+
+**使用 Antigravity CLI**：在终端运行 `agy acp --login`，然后在「设置 → Agent」点重新检测。文本检测通过即可选择 Antigravity CLI 为主 Agent；图片检测通过后可用于公式转录和看图提问。问答、翻译、图片可分别选择模型及其支持的 Effort。CLI 使用终端已有登录；问答使用当前摘录、摘要与对话历史，不调用全文检索或联网工具。
 
 **通过 API 接入**：在设置中选择 API，填写地址、Key 和模型。请求协议默认按官方地址自动识别，也可手动选择 OpenAI Chat Completions 或 Anthropic Messages；中转地址保持填写的根路径。Key 只保存在本机后端，界面只显示是否已配置。各厂商思考强度的适配规则见 [API 厂商适配](docs/api-provider-compatibility.md)。
 

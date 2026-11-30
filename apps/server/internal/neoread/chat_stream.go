@@ -116,7 +116,7 @@ func (s *Server) streamChat(ctx context.Context, cancel context.CancelFunc, w ht
 		return
 	}
 	contextWarning := ""
-	if in.Chat != nil && (len(in.images()) == 0 || in.Chat.SessionID != "") {
+	if config.Primary != agyProviderID && in.Chat != nil && (len(in.images()) == 0 || in.Chat.SessionID != "") {
 		d, docErr := s.Store.Document(documentID)
 		if docErr == nil {
 			if _, fileErr := os.Stat(s.Store.File(d)); fileErr == nil {

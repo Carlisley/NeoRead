@@ -24,6 +24,7 @@ export const usageStageLabels: Record<string, string> = {
 const providers: Record<string, string> = {
   codex: "Codex",
   claude: "Claude Code",
+  antigravity: "Antigravity CLI",
   kimi: "Kimi Code",
   api: "API",
   "text-api": "文字 API",

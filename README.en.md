@@ -97,6 +97,8 @@ AI is optional. Local reading, search, and annotations do not require an AI acco
 
 **Connect an account.** Open the ChatGPT, Claude, or Kimi Code card in Settings and follow the browser or device-code prompts. Available models depend on the connected account and its capability checks.
 
+**Use Antigravity CLI.** Run `agy acp --login` in your terminal and refresh the Agent cards in Settings. Select Antigravity CLI after its text check passes; the image check enables formula transcription and image questions. Choose models and available effort levels separately for chat, translation, and images. Chat uses the supplied excerpts, abstract, and conversation history without document-search or web tools.
+
 **Through an API**: choose API in Settings and enter the endpoint, key, and model. The request protocol is detected automatically for official endpoints, or you can choose OpenAI Chat Completions or Anthropic Messages manually; relay endpoints keep the root path you enter. The key is stored only by the local backend, and the interface only shows whether one is configured. See [API provider compatibility (Chinese)](docs/api-provider-compatibility.md) for per-provider reasoning effort rules.
 
 Open NeoRead settings, choose a primary Agent, and check the text and image capability results. Successful real requests produce green capability badges and resume waiting PDF translations. Question answering and translation can use separate models and supported reasoning effort levels; unspecified models use the recommendations for each task.

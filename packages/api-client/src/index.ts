@@ -949,7 +949,7 @@ export const api = {
     request<{ valid: boolean }>(
       `/api/documents/${encodeURIComponent(id)}/messages/${encodeURIComponent(message)}/sources/${encodeURIComponent(source)}`,
     ),
-  providers: () => request<Provider[]>("/api/providers"),
+  providers: (refresh = false) => request<Provider[]>(refresh ? "/api/providers?refresh=true" : "/api/providers"),
   disconnectPiProvider: (provider: string) =>
     request<void>(`/api/ai/auth/${encodeURIComponent(provider)}`, {
       method: "DELETE",

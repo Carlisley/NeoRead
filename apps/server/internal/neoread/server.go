@@ -75,6 +75,7 @@ type Server struct {
 	processingControlMu    sync.Mutex
 	activeProcessing       map[string]*documentTask
 	blockedProcessing      map[string]bool
+	agyStatusCache         agyStatusCache
 	modelMu                sync.Mutex
 	modelCache             map[string]modelCatalogEntry
 	modelLoads             map[string]*modelCatalogLoad

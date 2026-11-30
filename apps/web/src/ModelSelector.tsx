@@ -28,10 +28,21 @@ import { ProviderIcon } from "./ProviderIdentity";
 import { toast } from "sonner";
 
 export const efforts: ReasoningEffort[] = ["low", "medium", "high", "max"];
+export function availableEfforts(
+  provider: string,
+  model?: Pick<AgentModel, "effortInfo"> | null,
+): ReasoningEffort[] {
+  if (provider !== "antigravity") return efforts;
+  return (["low", "medium", "high", "xhigh", "max"] as const).filter(
+    (e) => model?.effortInfo?.mappings?.[e],
+  );
+}
 // Base UI emits a scalar for a single-thumb pointer interaction, even when
 // the controlled value is a one-element array. Keyboard input can emit an array.
-const effortFromSlider = (value: number | readonly number[]) =>
-  efforts[typeof value === "number" ? value : value[0]!]!;
+const effortFromSlider = (
+  levels: ReasoningEffort[],
+  value: number | readonly number[],
+) => levels[typeof value === "number" ? value : value[0]!]!;
 export const effortLabel = (value: ReasoningEffort) =>
   value[0]!.toUpperCase() + value.slice(1);
 // Use the same GPT label before and after the SDK catalog arrives.
@@ -146,10 +157,16 @@ export function ModelSelector({
     ? selectedAgentModel(models, configuredModel)
     : selectedAgentModel(usable, "");
   const effortInfo = current?.effortInfo;
+  const levels = availableEfforts(provider, current);
+  const defaultEffort = levels.includes("medium")
+    ? "medium"
+    : (levels[0] ?? "medium");
   const fixedEffort =
-    effortInfo?.mode === "fixed" || effortInfo?.mode === "unknown";
+    levels.length < 2 ||
+    effortInfo?.mode === "fixed" ||
+    effortInfo?.mode === "unknown";
   const currentEffort =
-    config?.efforts?.[provider]?.[configuredModel] ?? "medium";
+    config?.efforts?.[provider]?.[configuredModel] ?? defaultEffort;
   const effort = draftEffort ?? currentEffort;
   useEffect(() => {
     setDraftEffort(null);
@@ -286,16 +303,16 @@ export function ModelSelector({
             size="icon"
             className="effort-reset"
             aria-label="恢复默认 Effort"
-            title="恢复默认 Effort（Medium）"
+            title={`恢复默认 Effort（${effortLabel(defaultEffort)}）`}
             disabled={
               disabled ||
               fixedEffort ||
               (saving && !effortSaving) ||
-              effort === "medium"
+              effort === defaultEffort
             }
             onClick={() => {
               setAnimateEffort(true);
-              void chooseEffort("medium");
+              void chooseEffort(defaultEffort);
             }}
           >
             <RotateCcw size={16} />
@@ -355,28 +372,32 @@ export function ModelSelector({
           <Slider
             className="effort-slider"
             min={0}
-            max={3}
+            max={Math.max(1, levels.length - 1)}
             step={1}
-            value={[efforts.indexOf(effort)]}
+            value={[Math.max(0, levels.indexOf(effort))]}
             disabled={disabled || fixedEffort || (saving && !effortSaving)}
             data-instant={!animateEffort || undefined}
             style={
               {
-                "--effort-position": efforts.indexOf(effort) / 3,
+                "--effort-position":
+                  Math.max(0, levels.indexOf(effort)) /
+                  Math.max(1, levels.length - 1),
               } as CSSProperties
             }
             thumbLabel="Effort"
-            getAriaValueText={(_, value) => effortLabel(efforts[value]!)}
+            getAriaValueText={(_, value) =>
+              effortLabel(levels[value] ?? defaultEffort)
+            }
             onValueChange={(value, details) => {
               setAnimateEffort(details.reason !== "keyboard");
-              setDraftEffort(effortFromSlider(value));
+              setDraftEffort(effortFromSlider(levels, value));
             }}
             onValueCommitted={(value) =>
-              void chooseEffort(effortFromSlider(value))
+              void chooseEffort(effortFromSlider(levels, value))
             }
           />
           <div className="effort-ticks" aria-hidden="true">
-            {efforts.map((value) => (
+            {levels.map((value) => (
               <span key={value} />
             ))}
           </div>

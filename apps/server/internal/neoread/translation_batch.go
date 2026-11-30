@@ -252,13 +252,14 @@ func (s *Server) translationAttempt(ctx context.Context, doc Document, m transla
 	if err != nil {
 		return nil, err
 	}
-	var replacements []TranslationBlock
+	// An ACP failure may follow valid JSONL rows. Commit those rows only after end_turn.
+	var deferredRows []TranslationBlock
 	a.decoder = newTranslationJSONL(batch, func(t TranslationBlock) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if previous[t.BlockID+":"+t.SourceHash] {
-			replacements = append(replacements, t)
+		if service.primary == agyProviderID || previous[t.BlockID+":"+t.SourceHash] {
+			deferredRows = append(deferredRows, t)
 			return nil
 		}
 		if err := s.saveTranslation(doc.ID, t, m); err != nil {
@@ -290,11 +291,11 @@ func (s *Server) translationAttempt(ctx context.Context, doc Document, m transla
 	}
 	// Keep the previous translation until the provider confirms completion.
 	// Failed/cancelled streams must not replace it even with complete JSONL rows.
-	for _, item := range replacements {
+	for _, item := range deferredRows {
 		delete(a.decoder.completed, item.BlockID)
 	}
 	if a.err == nil && ctx.Err() == nil {
-		for _, item := range replacements {
+		for _, item := range deferredRows {
 			if err := ctx.Err(); err != nil {
 				a.err = err
 				break

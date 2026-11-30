@@ -692,8 +692,8 @@ export function locationLabel(location?: DocumentLocation): string {
     : `章节进度 ${Math.round((location.progression ?? 0) * 100)}%`;
 }
 export interface Provider {
-  authMethod?: "oauth";
-  id: "codex" | "claude" | "kimi" | "api";
+  authMethod?: "oauth" | "cli";
+  id: "codex" | "claude" | "kimi" | "antigravity" | "api";
   installed: boolean;
   authenticated: boolean;
   status: string;
@@ -879,7 +879,7 @@ export interface APIProfile extends Omit<APIConnection, "model"> {
   id: string;
   name: string;
 }
-export type ReasoningEffort = "low" | "medium" | "high" | "max";
+export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface WebSearchConfig {
   provider: "" | "deepseek" | "keenable";

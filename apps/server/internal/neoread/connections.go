@@ -108,7 +108,7 @@ type AIResult struct {
 
 func validAgent(p string) bool {
 	_, ok := piProviders[p]
-	return p == "api" || ok
+	return p == "api" || p == agyProviderID || ok
 }
 func (s *Server) aiConfig() AIConfig {
 	s.configMu.Lock()
@@ -197,6 +197,9 @@ func configPrint(c AIConfig, p string) string {
 	var value any
 	if p == "text-api" {
 		value = c.TextAPI
+	} else if p == agyProviderID {
+		path, _ := agyExecutable()
+		value = []string{p, path}
 	} else if p == "image-api" {
 		value = c.ImageAPI
 	} else if model, ok := strings.CutPrefix(p, "api:"); ok {
@@ -241,7 +244,7 @@ func publicConfig(c AIConfig) AIConfig {
 		if _, retired := retiredAPIProviders[provider]; retired || provider == retiredKimiCodeKey {
 			continue
 		}
-		if _, native := piProviders[provider]; native && capability.Fingerprint != configPrint(c, provider) {
+		if _, native := piProviders[provider]; (native || provider == agyProviderID) && capability.Fingerprint != configPrint(c, provider) {
 			continue
 		}
 		capabilities[provider] = capability
@@ -590,6 +593,9 @@ func (s *Server) probeConnection(parent context.Context, c AIConfig, p string, i
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	var adapter Adapter = piProviderAdapter{s, p, c, taskChat}
+	if p == agyProviderID {
+		adapter = agyACPAdapter{s.Store.Root, c, taskChat}
+	}
 	if model, ok := strings.CutPrefix(p, "api:"); ok {
 		// Exercise the same parameter builder as generation, including the
 		// saved effort. A successful probe establishes acceptance, not efficacy.
@@ -666,7 +672,7 @@ func (s *Server) invoke(ctx context.Context, c AIConfig, p string, in AIInput, d
 }
 
 func validEffort(provider, effort string) bool {
-	return validAgent(provider) && (effort == "low" || effort == "medium" || effort == "high" || effort == "max")
+	return validAgent(provider) && (effort == "low" || effort == "medium" || effort == "high" || effort == "max" || provider == agyProviderID && effort == "xhigh")
 }
 
 const visionPrompt = "Inspect the attached image. It contains one horizontal row of 8 colored squares. Reply with exactly 8 uppercase color names in left-to-right order, separated by single spaces. Allowed names: RED BLUE GREEN YELLOW. No punctuation or tools."

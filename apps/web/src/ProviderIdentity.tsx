@@ -1,4 +1,11 @@
-import { Claude, DeepSeek, Kimi, OpenAI, Qwen } from "@lobehub/icons";
+import {
+  Antigravity,
+  Claude,
+  DeepSeek,
+  Kimi,
+  OpenAI,
+  Qwen,
+} from "@lobehub/icons";
 import { KeyRound } from "lucide-react";
 
 // The API agent is not one brand, so it uses a neutral key mark.
@@ -25,6 +32,11 @@ function APIAvatar({ size = 20 }: { size?: number; iconClassName?: string }) {
 const providers = {
   codex: { Icon: OpenAI, Avatar: OpenAI.Avatar, label: "ChatGPT" },
   claude: { Icon: Claude, Avatar: Claude.Avatar, label: "Claude" },
+  antigravity: {
+    Icon: Antigravity,
+    Avatar: Antigravity.Avatar,
+    label: "Antigravity CLI",
+  },
   kimi: { Icon: Kimi, Avatar: Kimi.Avatar, label: "Kimi Code" },
   "openai-api": { Icon: OpenAI, Avatar: OpenAI.Avatar, label: "OpenAI API" },
   "claude-api": { Icon: Claude, Avatar: Claude.Avatar, label: "Claude API" },

@@ -365,3 +365,37 @@ it("hides the allowance after the connection logs out", async () => {
   expect(card("claude")).not.toContain("周额度");
   expect(card("claude")).not.toContain("42%");
 });
+
+it("never sends a probe to a logged-out CLI; refreshing after terminal login checks text then image", async () => {
+  config.primary = "antigravity";
+  const cli = {
+    id: "antigravity",
+    authMethod: "cli",
+    installed: true,
+    authenticated: false,
+    status: "需终端登录",
+  } as const;
+  vi.mocked(api.providers).mockResolvedValue([cli]);
+  vi.mocked(api.testAI).mockResolvedValue(passed);
+  await render();
+  expect(host.textContent).toContain("需终端登录");
+  expect(api.testAI).not.toHaveBeenCalled();
+  vi.mocked(api.providers).mockResolvedValue([
+    { ...cli, authenticated: true, status: "已登录" },
+  ]);
+  await act(async () =>
+    host
+      .querySelector<HTMLButtonElement>('[aria-label="重新检测 Agent"]')!
+      .click(),
+  );
+  expect(api.providers).toHaveBeenLastCalledWith(true);
+  expect(vi.mocked(api.testAI).mock.calls).toEqual([
+    ["antigravity", "text"],
+    ["antigravity", "vision"],
+  ]);
+  expect(
+    host
+      .querySelector('[data-agent="antigravity"]')
+      ?.getAttribute("data-status"),
+  ).toBe("ready");
+});

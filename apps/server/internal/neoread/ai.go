@@ -26,6 +26,7 @@ func (s *Server) providers(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, Provider{ID: name, AuthMethod: "oauth", Installed: connected, Authenticated: connected, Status: status})
 	}
+	out = append(out, s.agyStatus(r.Context(), r.URL.Query().Get("auth") == "skip", r.URL.Query().Get("refresh") == "true"))
 	respond(w, 200, append(out, apiProvider(config.API)))
 }
 

@@ -2591,7 +2591,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {unknown} */
-                        provider: "codex" | "claude" | "kimi" | "api";
+                        provider: "codex" | "claude" | "kimi" | "antigravity" | "api";
                         attachments?: string[];
                         /** @description Stable client-generated user message ID. Reuse only for explicit regeneration of the same unanswered last question, with unchanged prompt, context, references, attachments, reading location and skill. The server uses current model settings, does not insert a duplicate question, and returns 409 if the turn has an answer or later messages. Omit for legacy clients. */
                         userMessageId?: string;
@@ -2656,6 +2656,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Refresh CLI login status. */
+                    refresh?: boolean;
                     /** @description Use skip for fast installation discovery; authentication is not a capability test. */
                     auth?: "skip";
                 };
@@ -3399,7 +3401,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    provider: "codex" | "claude" | "kimi" | "api";
+                    provider: "codex" | "claude" | "kimi" | "antigravity" | "api";
                     /** @description Reload an expired catalog from the Settings picker. Fresh snapshots are reused. */
                     refresh?: boolean;
                     /** @description Read the existing snapshot, including expired data, without starting discovery. */
@@ -5173,7 +5175,7 @@ export interface paths {
                     "application/json": {
                         title?: string;
                         /** @enum {unknown} */
-                        provider: "api" | "codex" | "claude" | "kimi";
+                        provider: "api" | "codex" | "claude" | "kimi" | "antigravity";
                     };
                 };
             };
@@ -5281,7 +5283,7 @@ export interface paths {
                     "application/json": {
                         title?: string;
                         /** @enum {unknown} */
-                        provider?: "api" | "codex" | "claude" | "kimi";
+                        provider?: "api" | "codex" | "claude" | "kimi" | "antigravity";
                     };
                 };
             };
@@ -5380,7 +5382,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {unknown} */
-                        provider: "codex" | "claude" | "kimi" | "api";
+                        provider: "codex" | "claude" | "kimi" | "antigravity" | "api";
                         attachments?: string[];
                         /** @description Stable client-generated user message ID. Reuse only for explicit regeneration of the same unanswered last question, with unchanged prompt, context, references, attachments, reading location and skill. The server uses current model settings, does not insert a duplicate question, and returns 409 if the turn has an answer or later messages. Omit for legacy clients. */
                         userMessageId?: string;
@@ -5982,11 +5984,11 @@ export interface components {
         };
         Provider: {
             /** @enum {string} */
-            id: "codex" | "claude" | "kimi" | "api";
+            id: "codex" | "claude" | "kimi" | "antigravity" | "api";
             /** @description Whether the connection is configured. */
             installed: boolean;
             /** @enum {string} */
-            authMethod?: "oauth";
+            authMethod?: "oauth" | "cli";
             authenticated: boolean;
             status: string;
         };
@@ -6221,7 +6223,7 @@ export interface components {
             capability?: components["schemas"]["AICapability"];
         };
         /** @enum {string} */
-        ReasoningEffort: "low" | "medium" | "high" | "max";
+        ReasoningEffort: "low" | "medium" | "high" | "xhigh" | "max";
         WebSearchConfig: {
             /**
              * @description Empty disables the search API.

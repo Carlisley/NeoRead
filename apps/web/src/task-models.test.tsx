@@ -246,3 +246,29 @@ it("reloads the catalog after detection while retaining the selected model", asy
   await act(async () => resolve(models));
   expect(api.saveAIConfig).not.toHaveBeenCalled();
 });
+
+it("exposes the CLI's actual efforts and an independent image model", async () => {
+  config.primary = "antigravity";
+  useReaderStore.setState({ aiConfig: config });
+  vi.mocked(api.agentModels).mockResolvedValue([
+    {
+      id: "neon",
+      name: "Neon",
+      description: "",
+      isDefault: true,
+      effortInfo: {
+        mode: "levels",
+        note: "",
+        mappings: { medium: "medium", xhigh: "xhigh" },
+      },
+    },
+  ]);
+  await act(async () => root.render(<TaskModels disabled={false} />));
+  expect(trigger("图片模型").textContent).toContain("Neon");
+  await choose("图片 Effort", "Xhigh");
+  expect(
+    vi.mocked(api.saveAIConfig).mock.lastCall?.[0].visionEfforts?.antigravity?.[
+      ""
+    ],
+  ).toBe("xhigh");
+});

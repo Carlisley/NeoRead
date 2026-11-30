@@ -64,6 +64,9 @@ func primaryCapable(c AIConfig, task modelTask) bool {
 	if c.Primary == "api" {
 		return apiCapable(c, task, false)
 	}
+	if c.Primary == agyProviderID {
+		return capable(c, c.Primary, false)
+	}
 	return piReady(c, c.Primary, false)
 }
 

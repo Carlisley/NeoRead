@@ -2799,7 +2799,7 @@
                                   "provider":
                                     {
                                       "enum":
-                                        ["codex", "claude", "kimi", "api"],
+                                        ["codex", "claude", "kimi", "antigravity", "api"],
                                     },
                                   "attachments":
                                     {
@@ -2890,6 +2890,7 @@
             {
               "parameters":
                 [
+                  { "name": "refresh", "in": "query", "schema": { "type": "boolean" }, "description": "Refresh CLI login status." },
                   {
                     "name": "auth",
                     "in": "query",
@@ -3587,7 +3588,7 @@
                     "schema":
                       {
                         "type": "string",
-                        "enum": ["codex", "claude", "kimi", "api"],
+                        "enum": ["codex", "claude", "kimi", "antigravity", "api"],
                       },
                   },
                   {
@@ -5666,7 +5667,7 @@
                                   "provider":
                                     {
                                       "enum":
-                                        ["api", "codex", "claude", "kimi"],
+                                        ["api", "codex", "claude", "kimi", "antigravity"],
                                     },
                                 },
                               "required": ["provider"],
@@ -5743,7 +5744,7 @@
                                   "provider":
                                     {
                                       "enum":
-                                        ["api", "codex", "claude", "kimi"],
+                                        ["api", "codex", "claude", "kimi", "antigravity"],
                                     },
                                 },
                             },
@@ -5947,7 +5948,7 @@
                                   "provider":
                                     {
                                       "enum":
-                                        ["codex", "claude", "kimi", "api"],
+                                        ["codex", "claude", "kimi", "antigravity", "api"],
                                     },
                                   "attachments":
                                     {
@@ -7127,7 +7128,7 @@
                   "id":
                     {
                       "type": "string",
-                      "enum": ["codex", "claude", "kimi", "api"],
+                      "enum": ["codex", "claude", "kimi", "antigravity", "api"],
                     },
                   "installed":
                     {
@@ -7135,7 +7136,7 @@
                       "description": "Whether the connection is configured.",
                     },
                   "authMethod":
-                    { "type": "string", "enum": ["oauth"] },
+                    { "type": "string", "enum": ["oauth", "cli"] },
                   "authenticated": { "type": "boolean" },
                   "status": { "type": "string" },
                 },
@@ -7661,7 +7662,7 @@
                 },
             },
           "ReasoningEffort":
-            { "type": "string", "enum": ["low", "medium", "high", "max"] },
+            { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
           "WebSearchConfig":
             {
               "type": "object",

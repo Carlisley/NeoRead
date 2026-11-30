@@ -24,6 +24,13 @@ type modelCatalogEntry struct {
 
 // Reuse metadata already loaded by the picker for the same connection.
 func (s *Server) modelCatalog(ctx context.Context, provider string) ([]AgentModel, error) {
+	if provider == agyProviderID {
+		path, err := agyExecutable()
+		if err != nil {
+			return nil, err
+		}
+		return s.cachedCatalog(ctx, agyCatalogKey(path), func(ctx context.Context) ([]AgentModel, error) { return s.discoverAgy(ctx, path) })
+	}
 	if provider == "api" {
 		return s.apiAgentModels(ctx, s.aiConfig())
 	}

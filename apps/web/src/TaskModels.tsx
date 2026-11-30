@@ -19,7 +19,7 @@ import {
   catalogRevision,
   effortLabel,
   usableModels,
-  efforts,
+  availableEfforts,
   modelDisplayName,
   selectedAgentModel,
 } from "./ModelSelector";
@@ -31,7 +31,7 @@ const tasks: [ModelTask, string][] = [
   ["chat", "问答"],
   ["translation", "翻译"],
 ];
-// Only the API agent sends images to a separately chosen model.
+// API and Antigravity have an independent model choice for images.
 const apiTasks: [ModelTask, string][] = [...tasks, ["vision", "图片"]];
 const fields = {
   chat: { models: "models", efforts: "efforts" },
@@ -159,8 +159,11 @@ export function TaskModels({
     usableModels(provider, models, "vision").length === 0;
   return (
     <div className="flex flex-col gap-2">
-      {(provider === "api" ? apiTasks : tasks).map(([task, label]) => {
-        const { model, effort } = taskChoice(config, task);
+      {(provider === "api" || provider === "antigravity"
+        ? apiTasks
+        : tasks
+      ).map(([task, label]) => {
+        const { model, effort: savedEffort } = taskChoice(config, task);
         const usable = usableModels(provider, models, task);
         const recommended = selectedAgentModel(usable, "", task);
         const current = model ? selectedAgentModel(models, model, task) : null;
@@ -175,8 +178,14 @@ export function TaskModels({
           recommended?.name ??
           (!empty ? "默认模型" : untested ? "等待检测" : "无可用模型");
         const effortInfo = (current ?? recommended)?.effortInfo;
+        const levels = availableEfforts(provider, current ?? recommended);
+        const effort = levels.includes(savedEffort)
+          ? savedEffort
+          : (levels[0] ?? savedEffort);
         const fixedEffort =
-          effortInfo?.mode === "fixed" || effortInfo?.mode === "unknown";
+          levels.length < 2 ||
+          effortInfo?.mode === "fixed" ||
+          effortInfo?.mode === "unknown";
         const options =
           current &&
           provider !== "api" &&
@@ -268,7 +277,7 @@ export function TaskModels({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {efforts.map((value) => (
+                  {levels.map((value) => (
                     <SelectItem key={value} value={value}>
                       {effortLabel(value)}
                     </SelectItem>

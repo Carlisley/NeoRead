@@ -94,7 +94,7 @@ import { themeBrandColor, useResolvedTheme } from "./appearance";
 import { AgentDeck, type DeckItem } from "./AgentDeck";
 import { recentAgentCalls } from "./agentUsage";
 // Checks run automatically for this many API models; the rest on demand.
-const agentConnections = ["codex", "claude", "kimi", "api"];
+const agentConnections = ["codex", "claude", "kimi", "antigravity", "api"];
 const autoAPIChecks = 12;
 const quotaDateTime = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
@@ -168,7 +168,9 @@ function BrandColorSetting({
           onChange={(event) => {
             const color = event.currentTarget.value;
             if (validBrandColor(color))
-              setTheme({ brandColors: { ...theme.brandColors, [mode]: color } });
+              setTheme({
+                brandColors: { ...theme.brandColors, [mode]: color },
+              });
           }}
         />
       </div>
@@ -407,7 +409,7 @@ export function Settings({
     try {
       const before = useReaderStore.getState().aiConfig;
       const [providers, loadedConfig] = await Promise.all([
-        api.providers(),
+        api.providers(force),
         api.aiConfig(),
       ]);
       setProviders(providers);
@@ -419,7 +421,12 @@ export function Settings({
       // Built-in connections check their selected model; custom API checks each model.
       const pending = providers
         .filter((provider) => {
-          if (provider.id === "api" || !provider.installed) return false;
+          if (
+            provider.id === "api" ||
+            !provider.installed ||
+            (provider.authMethod === "cli" && !provider.authenticated)
+          )
+            return false;
           // Saved results survive dialog remounts and application restarts.
           // Only an explicit retry replaces an existing result, including failures.
           if (
@@ -435,7 +442,9 @@ export function Settings({
         })
         .map(({ id }) => id);
       // Initialize missing catalogs; only the Settings model picker checks expiry.
-      const catalogProviders = providers.filter(({ installed }) => installed);
+      const catalogProviders = providers.filter(
+        (p) => p.installed && (p.authMethod !== "cli" || p.authenticated),
+      );
       const results = await Promise.allSettled(
         catalogProviders.map(({ id }) => loadModelCatalog(id)),
       );
@@ -666,6 +675,11 @@ export function Settings({
       return "没有通过文本推理检测的模型";
     }
     if (loading) return "正在检测，请稍候";
+    if (name === "antigravity") {
+      const cli = providers.find((p) => p.id === name);
+      if (!cli?.authenticated) return cli?.status ?? "未安装";
+      return providerReady(name, "text") ? "" : "请先通过文本检测";
+    }
     if (!installed) return "请先连接";
     return "";
   };
@@ -797,29 +811,35 @@ export function Settings({
   const deckItems: DeckItem[] = [
     ...agentConnections.map((name): DeckItem => {
       const capability = config?.capabilities[name];
-      const ready = installed(name);
+      const provider = providers.find((p) => p.id === name);
+      const ready = !!provider?.installed;
+      const cliConnected = name !== "antigravity" || !!provider?.authenticated;
       const selected = config?.primary === name;
       return {
         id: name,
         title: providerLabel(name),
         subtitle:
-          !loading && !ready
-            ? name === "api"
-              ? "未配置"
-              : "未连接"
-            : undefined,
+          name === "antigravity" && !loading
+            ? provider?.status
+            : !loading && !ready
+              ? name === "api"
+                ? "未配置"
+                : "未连接"
+              : undefined,
         icon: <ProviderIcon provider={name} size={40} />,
         status: agentStatus(name),
         selected,
         checks:
           name === "api"
             ? ready && apiCardStatus()
-            : (testing.has(name) || ready || capability) &&
+            : cliConnected &&
+              (testing.has(name) || ready || capability) &&
               checkStatus(name, capability),
         passed:
           name === "api"
             ? ready && apiReady("text") && apiReady("vision")
-            : !testing.has(name) &&
+            : cliConnected &&
+              !testing.has(name) &&
               providerReady(name, "text") &&
               providerReady(name, "vision"),
         quota:
@@ -1404,7 +1424,38 @@ export function Settings({
                   open={deckOpen}
                   onOpenChange={setDeckOpen}
                   panel={
-                    piDetails ? (
+                    piDetails === "antigravity" ? (
+                      <div className="space-y-4 p-5">
+                        <Button
+                          variant="ghost"
+                          aria-label="返回 Agent 设置"
+                          onClick={() => setPiDetails(null)}
+                        >
+                          <ChevronLeft />
+                          Antigravity CLI
+                        </Button>
+                        <p className="text-sm">
+                          {providers.find((p) => p.id === piDetails)
+                            ?.authenticated ? (
+                            "已使用终端登录，可重新检测文本和图片能力。"
+                          ) : (
+                            <>
+                              {installed(piDetails)
+                                ? "在终端运行 "
+                                : "请先安装 Antigravity CLI，再在终端运行 "}
+                              <code>agy acp --login</code>，登录后重新检测。
+                            </>
+                          )}
+                        </p>
+                        <Button
+                          variant="outline"
+                          disabled={refreshingAPI || testing.size > 0}
+                          onClick={() => void refresh(true)}
+                        >
+                          重新检测
+                        </Button>
+                      </div>
+                    ) : piDetails ? (
                       <PiConnectionPanel
                         key={piDetails}
                         provider={piDetails}
