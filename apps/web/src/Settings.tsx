@@ -91,6 +91,7 @@ import {
 import { openExternalLink } from "./reading-links";
 import { AppearancePicker } from "./AppearancePicker";
 import { themeBrandColor, useResolvedTheme } from "./appearance";
+import { SelectionTranslationSettings } from "./SelectionTranslationSettings";
 import { AgentDeck, type DeckItem } from "./AgentDeck";
 import { recentAgentCalls } from "./agentUsage";
 // Checks run automatically for this many API models; the rest on demand.
@@ -1194,6 +1195,7 @@ export function Settings({
                 />
               </div>
             </section>
+            <SelectionTranslationSettings theme={theme} setTheme={setTheme} />
             <OCRSettings open={open} />
             <LayoutSettings theme={theme} setTheme={setTheme} />
             <FormulaSettings theme={theme} setTheme={setTheme} />

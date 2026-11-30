@@ -4,6 +4,7 @@ import { copyText } from "../chat/clipboard";
 import { texText } from "../chat/tex-text";
 import { useSentenceMarks } from "./useSentenceMarks";
 import { useTranslations } from "./useTranslations";
+import { epubSelectionTranslation } from "./selection-match";
 import { readerLayout, updateReaderLayout } from "../neoread-layout";
 import {
   memo,
@@ -820,6 +821,12 @@ export function EPUBReadingView({
           previous: () => step(-1),
           clearSelection: clear,
           getSelection: () => selection.current,
+          findSelectionTranslation: (value) => {
+            const current = live.current;
+            return epubSelectionTranslation(value, current.blocks, (id) =>
+              current.translations.find((item) => item.blockId === id),
+            );
+          },
           getLocation: () => position.current,
           getContext: async () => {
             const href = position.current.href.split("#")[0];

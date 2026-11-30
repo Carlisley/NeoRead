@@ -4965,3 +4965,9 @@ textarea.paper-note-editor-input {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+::highlight(neoread-lookup-word) {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  background-color: color-mix(in oklab, currentColor 12%, transparent);
+}

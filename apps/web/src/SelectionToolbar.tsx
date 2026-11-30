@@ -11,6 +11,7 @@ export function toolbarPosition(
   anchor: SelectionAnchor,
   pane: { left: number; top: number; right: number; bottom: number },
   size: { width: number; height: number },
+  preferAbove = false,
 ) {
   const gap = 10;
   const left = Math.max(
@@ -21,9 +22,11 @@ export function toolbarPosition(
   const top = Math.max(
     pane.top + 8,
     Math.min(
-      below + size.height <= pane.bottom - 8
-        ? below
-        : anchor.top - gap - size.height,
+      preferAbove && anchor.top - gap - size.height >= pane.top + 8
+        ? anchor.top - gap - size.height
+        : below + size.height <= pane.bottom - 8
+          ? below
+          : anchor.top - gap - size.height,
       pane.bottom - size.height - 8,
     ),
   );
@@ -34,11 +37,13 @@ export function SelectionToolbar({
   pane,
   children,
   label = "选中文字操作",
+  preferAbove,
 }: {
   anchor: SelectionAnchor;
   pane: RefObject<HTMLDivElement | null>;
   children: ReactNode;
   label?: string;
+  preferAbove?: boolean;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number }>();
@@ -51,6 +56,7 @@ export function SelectionToolbar({
             anchor,
             pane.current.getBoundingClientRect(),
             bar.current.getBoundingClientRect(),
+            preferAbove,
           ),
         );
     };
@@ -63,7 +69,7 @@ export function SelectionToolbar({
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [anchor, pane]);
+  }, [anchor, pane, preferAbove]);
   return (
     <div
       ref={bar}

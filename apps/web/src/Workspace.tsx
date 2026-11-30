@@ -11,6 +11,7 @@ import {
   updateReaderLayout,
 } from "./neoread-layout";
 import { SelectionTranslation } from "./SelectionTranslation";
+import { selectionTranslateShortcut, useAltWordLookup } from "./useAltWordLookup";
 import { SearchResultText } from "./SearchResultText";
 import { LinkPreviewPanel } from "./LinkPreviewPanel";
 import { AnnotationHoverCard } from "./AnnotationHoverCard";
@@ -154,12 +155,14 @@ function IconButton({
   onClick,
   active = false,
   expanded,
+  pressed,
 }: {
   label: string;
   children: React.ReactNode;
   onClick: () => void;
   active?: boolean;
   expanded?: boolean;
+  pressed?: boolean;
 }) {
   return (
     <Tooltip>
@@ -168,6 +171,8 @@ function IconButton({
           <Button
             aria-label={label}
             aria-expanded={expanded}
+            aria-pressed={pressed}
+            data-selection-translate-toggle={pressed !== undefined ? "" : undefined}
             size="icon-sm"
             variant={active ? "secondary" : "ghost"}
             onClick={onClick}
@@ -297,9 +302,49 @@ export function Workspace({
         void adapter.goTo(position).catch((e) => toast.error(e.message));
     }
   }, [active, adapter, doc.type, theme.textReflow]);
-  const [translationSelection, setTranslationSelection] =
-    useState<ReaderSelection | null>(null);
+  const [translation, setTranslation] = useState<{
+    selection: ReaderSelection;
+    pinned: boolean;
+    trigger: "selection" | "auto" | "alt";
+  } | null>(null);
+  const selectionEngine = theme.selectionTranslationEngine === "ai" ? "ai" : "google";
+  const autoSelectionTranslation = theme.selectionAutoTranslate === true;
+  const aiSelectionCacheScope = useMemo(() => aiConfig ? JSON.stringify(aiConfig) : undefined, [aiConfig]);
+  const closeSelectionTranslation = useCallback(() => setTranslation(null), []);
+  const pinSelectionTranslation = useCallback(() =>
+    setTranslation((current) => current && { ...current, pinned: true }), []);
+  const translateSelection = (value: ReaderSelection) => {
+    if (value.anchor) setTranslation({ selection: value, pinned: true, trigger: "selection" });
+  };
   const [selection, setSelection] = useState<ReaderSelection | null>(null);
+  useEffect(() => {
+    if (!active || !selection?.anchor) return;
+    const key = (event: KeyboardEvent) => {
+      if (!selectionTranslateShortcut(event) || document.querySelector(
+        '[role="dialog"]:not([data-selection-translation]), [role="alertdialog"]',
+      )) return;
+      event.preventDefault();
+      translateSelection(selection);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [selection, active]);
+  useEffect(() => {
+    if (!active || !autoSelectionTranslation || !selection?.anchor ||
+      selection.location.translation || !/[^\p{Script=Han}\P{L}]/u.test(selection.text)) return;
+    const timer = setTimeout(() => setTranslation((current) =>
+      current?.selection === selection && current.pinned
+        ? current : { selection, pinned: true, trigger: "auto" },
+    ), 80);
+    return () => clearTimeout(timer);
+  }, [selection, active, autoSelectionTranslation]);
+  useEffect(() => {
+    setTranslation((current) =>
+      !active || (current?.trigger === "auto" && !autoSelectionTranslation)
+        ? null : current,
+    );
+  }, [active, autoSelectionTranslation]);
+  useEffect(() => { closeSelectionTranslation(); }, [readingMode, sourceReflow, closeSelectionTranslation]);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const annotationSaving = useRef(false);
   const [noteSaving, setNoteSaving] = useState(false);
@@ -404,6 +449,15 @@ export function Workspace({
     null,
   );
   const readingPane = useRef<HTMLDivElement>(null);
+  useAltWordLookup(
+    readingPane,
+    active && theme.selectionAltLookup !== false,
+    !!selection,
+    translation?.pinned === true,
+    (value, pinned) => setTranslation((current) => value
+      ? { selection: value, pinned, trigger: "alt" }
+      : current?.pinned ? current : null),
+  );
   const [sessionCatalog, setSessionCatalog] = useState<{
     documentId: string;
     items: DocumentChatSession[];
@@ -685,7 +739,6 @@ export function Workspace({
   const saveLocation = (next: DocumentLocation, percent: number) => {
     if (!active) return;
     lastReadingLocation.current = next;
-    setTranslationSelection(null);
     setLocation(next);
     if (navigationRef.current?.settle()) setReturnLocation(undefined);
     if (next.type === "pdf") setPageInput(String(next.page));
@@ -788,7 +841,7 @@ export function Workspace({
     ? activeAnnotation(annotations, annotationTarget.ids)
     : undefined;
   const selectAnnotation = (target: ReaderAnnotationTarget | null) => {
-    if (target) setTranslationSelection(null);
+    if (target) closeSelectionTranslation();
     setHoveredAnnotation(null);
     setAnnotationTarget(target);
     const annotation = target
@@ -799,7 +852,7 @@ export function Workspace({
   const selectText = (next: ReaderSelection | null) => {
     if (next) {
       setHoveredAnnotation(null);
-      setTranslationSelection(null);
+      closeSelectionTranslation();
     }
     setSelection(next);
     if (!next) setContextAnchor(null);
@@ -1260,7 +1313,7 @@ export function Workspace({
     if (active) return;
     adapter?.clearSelection();
     setSelection(null);
-    setTranslationSelection(null);
+    closeSelectionTranslation();
     setLinkPreview(null);
     setAnnotationTarget(null);
     void flushProgress().catch((e) => toast.error(e.message));
@@ -1311,6 +1364,14 @@ export function Workspace({
           )}
           <div ref={setReadingToolbar} data-tour="reading-modes" />
           <span className="toolbar-divider" />
+          <IconButton
+            label={`划词即译（${autoSelectionTranslation ? "开" : "关"}）· T 翻译选区`}
+            active={autoSelectionTranslation}
+            pressed={autoSelectionTranslation}
+            onClick={() => setTheme({ selectionAutoTranslate: !autoSelectionTranslation })}
+          >
+            <Languages />
+          </IconButton>
           <IconButton
             label="添加书签"
             onClick={() => void annotate("bookmark")}
@@ -1568,7 +1629,11 @@ export function Workspace({
             )}
 
             {toolbarAnchor && selection && (
-              <SelectionToolbar anchor={toolbarAnchor} pane={readingPane}>
+              <SelectionToolbar
+                anchor={toolbarAnchor}
+                pane={readingPane}
+                preferAbove={autoSelectionTranslation || !!translation}
+              >
                 <ColorSwatches
                   action="高亮"
                   onPick={(color) => {
@@ -1622,18 +1687,9 @@ export function Workspace({
                 <IconButton label="引用到对话" onClick={addQuote}>
                   <Quote />
                 </IconButton>
-                {!sourceReflow && (
-                  <IconButton
-                    label="划词翻译"
-                    onClick={() => {
-                      setTranslationSelection(selection);
-                      setSelection(null);
-                      adapter?.clearSelection();
-                    }}
-                  >
-                    <Languages />
-                  </IconButton>
-                )}
+                <IconButton label="划词翻译" onClick={() => translateSelection(selection)}>
+                  <Languages />
+                </IconButton>
               </SelectionToolbar>
             )}
           </div>
@@ -1954,8 +2010,17 @@ export function Workspace({
 
       <SelectionTranslation
         key={doc.id}
-        selection={active && !sourceReflow ? translationSelection : null}
-        onClose={() => setTranslationSelection(null)}
+        selection={active ? translation?.selection ?? null : null}
+        localMatch={active && translation && translation.trigger !== "alt" &&
+          theme.selectionReuseDocumentTranslation !== false
+          ? adapter?.findSelectionTranslation?.(translation.selection) : undefined}
+        engine={selectionEngine}
+        aiCacheScope={aiSelectionCacheScope}
+        pinned={translation?.pinned}
+        onPin={pinSelectionTranslation}
+        onClose={closeSelectionTranslation}
+        preferRight={!!toolbarAnchor && toolbarAnchor.top <
+          (readingPane.current?.getBoundingClientRect().top ?? 0) + 52}
       />
       <AnnotationHoverCard
         target={active && !selection && !noteOpen ? hoveredAnnotation : null}

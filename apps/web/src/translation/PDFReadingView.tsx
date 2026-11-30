@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslations } from "./useTranslations";
+import { pdfSelectionTranslation } from "./selection-match";
 import { createPortal } from "react-dom";
 import { Crosshair } from "lucide-react";
 import type {
@@ -693,6 +694,13 @@ export function PDFReadingView({
     setEngine(adapter);
     facade.current = new Proxy(adapter, {
       get(target, key) {
+        if (key === "findSelectionTranslation")
+          return (value: ReaderSelection) => {
+            const current = state.current;
+            return pdfSelectionTranslation(value, current.blocks, (id) =>
+              current.translations.find((item) => item.blockId === id),
+            );
+          };
         if (key === "prepareAnnotation")
           return async (value: ReaderSelection) => {
             if (value.location.type !== "pdf") return value;
