@@ -41,6 +41,8 @@ pnpm package      # 构建 DMG 或 NSIS 安装包，并执行相同检查
 
 安装包包含 Electron、Go 服务、Web 资源、PDF 处理器的生产依赖及约 67 MB 的 PP-DocLayoutV3 FP16 版面权重。终端用户无需安装 Node.js、Go、Python 或 PaddlePaddle；首次版面解析即可离线运行。安装包附带 Pi worker，AI 翻译需要已配置且通过文本检测的连接。
 
+划词翻译随包附带约 34 MB 的 MIT ECDICT 英汉词库。`pnpm build` 和 `pnpm dev` 从固定版本的 CSV 构建，首次准备时校验下载内容的 SHA-256。离线构建可用 `NEOREAD_BUILD_ECDICT_DB` 指定已有的 `ecdict.sqlite` 文件。词典和许可文件装入应用的 `resources/bin`，不提交生成的数据库。
+
 `pnpm package` 会先执行完整 `pnpm build`。PDF 处理器使用 workspace 锁文件部署为独立依赖目录，再裁剪其他平台的 ONNX 二进制；所有原生依赖必须来自当前 runner。临时 staging 和产物被 Git 忽略。
 
 处理器构建先按 `apps/processor/model.json` 的固定 revision 获取权重，并核对 67,372,587 字节的大小和 SHA256。通过校验后才将临时文件发布到 `apps/processor/models/` 构建缓存；网络中断、大小或哈希不符会清理临时文件并停止构建；进程被强制终止时可能留下 `.part` 文件，但不会作为模型使用。已有缓存每次校验，损坏时需删除该缓存文件后重建；不静默覆盖。构建将当前模型和 `model-license/` 下的许可、来源说明复制到 `dist/models/`，打包时放入应用资源的 `processor/models/`，不放进 `app.asar`。权重、构建缓存和安装包均不进入 Git，Git 只管理模型规格、脚本与许可说明。

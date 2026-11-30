@@ -63,9 +63,13 @@ func openSelectionDictionary(path string) (*sql.DB, int, error) {
 	}
 	db.SetMaxOpenConns(4)
 	var count int
-	err = db.QueryRow("SELECT count(*) FROM entries").Scan(&count)
+	err = db.QueryRow("SELECT value FROM metadata WHERE key = 'entries'").Scan(&count)
+	if err != nil {
+		// Local overrides built without metadata can still be opened.
+		err = db.QueryRow("SELECT count(*) FROM entries").Scan(&count)
+	}
 	if err == nil && count > 0 {
-		_, err = db.Exec("SELECT form, lemma FROM lemmas LIMIT 0")
+		_, err = db.Exec("SELECT word, display, phonetic, translation FROM entries LIMIT 0; SELECT form, lemma FROM lemmas LIMIT 0")
 		if err == nil {
 			return db, count, nil
 		}

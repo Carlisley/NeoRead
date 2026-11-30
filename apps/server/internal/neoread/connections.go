@@ -47,11 +47,12 @@ type Capability struct {
 	Fingerprint         string `json:"-"`
 }
 type AIConfig struct {
-	piConnections map[string]APIConnection
-	WebSearch     *WebSearchConfig             `json:"webSearch,omitempty"`
-	Primary       string                       `json:"primary"`
-	Models        map[string]string            `json:"models"`
-	Efforts       map[string]map[string]string `json:"efforts,omitempty"`
+	piConnections        map[string]APIConnection
+	SelectionTranslation *SelectionTranslationConfig  `json:"selectionTranslation,omitempty"`
+	WebSearch            *WebSearchConfig             `json:"webSearch,omitempty"`
+	Primary              string                       `json:"primary"`
+	Models               map[string]string            `json:"models"`
+	Efforts              map[string]map[string]string `json:"efforts,omitempty"`
 	// Translation choices are independent of chat. An empty model means
 	// NeoRead picks the fast tier from the live catalog.
 	TranslationModels  map[string]string            `json:"translationModels,omitempty"`
@@ -239,6 +240,7 @@ func capable(c AIConfig, p string, vision bool) bool {
 	return v.Fingerprint == configPrint(c, p) && v.Text && (!vision || v.Vision)
 }
 func publicConfig(c AIConfig) AIConfig {
+	c.SelectionTranslation = c.SelectionTranslation.public()
 	capabilities := make(map[string]Capability, len(c.Capabilities))
 	for provider, capability := range c.Capabilities {
 		if _, retired := retiredAPIProviders[provider]; retired || provider == retiredKimiCodeKey {
@@ -370,6 +372,12 @@ func (s *Server) putAIConfig(w http.ResponseWriter, r *http.Request) {
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
 	old := s.readAIConfig()
+	selection, err := mergeSelectionConfig(c.SelectionTranslation, old.SelectionTranslation)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	c.SelectionTranslation = selection
 	c.piConnections = old.piConnections
 	if c.WebSearch == nil {
 		c.WebSearch = old.WebSearch

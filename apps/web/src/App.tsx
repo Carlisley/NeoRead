@@ -128,7 +128,9 @@ export function App() {
     [jobs],
   );
   const [settings, setSettings] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<"ocr">();
+  const [settingsSection, setSettingsSection] = useState<
+    "ocr" | "selection-translation"
+  >();
   useAgentWaitNotice(jobs, () => setSettings(true));
   const ocrSettingsRequest = useOCRStore((s) => s.settingsRequest);
   useEffect(() => {
@@ -574,6 +576,10 @@ export function App() {
           jobs={jobs}
           onLibrary={showLibrary}
           onSettings={() => setSettings(true)}
+          onSelectionSettings={() => {
+            setSettingsSection("selection-translation");
+            setSettings(true);
+          }}
         />
         {!active && (
           <div

@@ -193,6 +193,8 @@ API 厂商规则、实际强度映射、上游错误分类和请求关联字段�
 
 `web.search.config_saved / config_rejected` 记录保存结果、搜索服务类型和是否配置密钥；`web.search.permissions` 记录一次提问请求的提供方、请求的联网状态及设置核验后的授权结果，均带 `requestId`。不采集搜索服务地址、任何 Key、搜索词、网页内容或问题正文。
 
+划词翻译的 `selection.provider.failed` 按 `requestId` 记录引擎、上游 HTTP 状态、耗时和错误分类，不记录密钥、选区或原始上游报错。词典不存在时正常降级；发现词典但无法打开时，`selection.dictionary.unavailable` 在服务运行期间只记录一次。
+
 ## PDF 显示渲染
 
 译文 PDF 导出记录 `pdf.translation_export.start / stage / failed / cancelled / download_requested / print_dialog_closed`，用 `requestId` 关联一次导出。阶段为读取 Markdown、排版、生成 PDF、请求下载，不记录文件名、正文或异常原文。桌面端 `download_requested` 表示已请求下载，不代表已经完成磁盘写入；网页端 `print_dialog_closed` 只表示打印窗口关闭，不代表用户保存了 PDF。取消会销毁桌面端的临时打印窗口；临时窗口禁用脚本、应用 preload 和外部资源请求，并在失败或超时后清理。失败终态使用固定 `errorCode` 和 `reasonCode` 分类：快照读取、模块加载、排版、保存、下载及未知异常。取消使用 `reasonCode=user_cancelled`，保持 info 级别。

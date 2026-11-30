@@ -187,16 +187,16 @@ export function Settings({
   open: boolean;
   onOpenChange: (value: boolean) => void;
   /** Opens on the given section, e.g. from a notification. */
-  section?: "ocr";
+  section?: "ocr" | "selection-translation";
 }) {
   const [tab, setTab] = useState("agent");
   useLayoutEffect(() => {
-    if (open) setTab(section === "ocr" ? "reading" : "agent");
+    if (open) setTab(section ? "reading" : "agent");
   }, [open, section]);
   useEffect(() => {
-    if (!open || section !== "ocr") return;
+    if (!open || !section) return;
     const frame = requestAnimationFrame(() => {
-      const target = document.getElementById("settings-ocr");
+      const target = document.getElementById("settings-" + section);
       target?.scrollIntoView({ block: "start" });
       target?.focus({ preventScroll: true });
     });
@@ -1195,7 +1195,16 @@ export function Settings({
                 />
               </div>
             </section>
-            <SelectionTranslationSettings theme={theme} setTheme={setTheme} />
+            <SelectionTranslationSettings
+              active={open && tab === "reading"}
+              theme={theme}
+              setTheme={setTheme}
+              config={config?.selectionTranslation}
+              saving={saving}
+              onSave={(provider) =>
+                saveConfig((latest) => ({ ...latest, selectionTranslation: provider }), false)
+              }
+            />
             <OCRSettings open={open} />
             <LayoutSettings theme={theme} setTheme={setTheme} />
             <FormulaSettings theme={theme} setTheme={setTheme} />

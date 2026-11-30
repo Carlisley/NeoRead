@@ -107,6 +107,10 @@ function chatAttachmentPath(documentId: string, attachmentId?: string) {
 export type ChatAttachmentText = components["schemas"]["ChatAttachmentText"];
 export type SelectionTranslationResult =
   paths["/api/translate-selection"]["post"]["responses"][200]["content"]["application/json"];
+export type SelectionTranslationStatus =
+  paths["/api/selection-translation/status"]["get"]["responses"][200]["content"]["application/json"];
+export type SelectionTranslationTest =
+  paths["/api/selection-translation/test"]["post"]["responses"][200]["content"]["application/json"];
 export const client = createClient<paths>();
 client.use({
   onRequest({ request }) {
@@ -472,14 +476,25 @@ export const api = {
     selection: { text: string; context?: { before: string; after: string } },
     signal: AbortSignal,
     engine?: SelectionTranslationEngine,
+    options?: { useDict?: boolean; dictOnly?: boolean },
   ) =>
-    request<SelectionTranslationResult>("/api/translate-selection", {
+    request<SelectionTranslationResult | undefined>("/api/translate-selection", {
       method: "POST",
       body: JSON.stringify({
         text: selection.text,
-        ...(engine !== "google" ? selection.context : {}),
+        ...(!options?.dictOnly && (!engine || engine === "ai" || engine === "fast-api")
+          ? selection.context : {}),
         engine,
+        ...options,
       }),
+      signal,
+    }),
+  selectionTranslationStatus: (signal?: AbortSignal) =>
+    request<SelectionTranslationStatus>("/api/selection-translation/status", { signal }),
+  testSelectionTranslation: (engine: Exclude<SelectionTranslationEngine, "ai">, signal?: AbortSignal) =>
+    request<SelectionTranslationTest>("/api/selection-translation/test", {
+      method: "POST",
+      body: JSON.stringify({ engine }),
       signal,
     }),
   annotationStream: async (

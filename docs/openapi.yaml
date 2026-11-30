@@ -859,7 +859,7 @@
         {
           "post":
             {
-              "summary": "Translate selected text with Google or AI; only AI receives nearby text",
+              "summary": "Look up selected text locally or translate it with the selected provider",
               "requestBody":
                 {
                   "required": true,
@@ -882,7 +882,9 @@
                                     },
                                   "before": { "type": "string" },
                                   "after": { "type": "string" },
-                                  "engine": { "enum": ["google", "ai"], "description": "Legacy requests without an engine use AI." },
+                                  "engine": { "enum": ["tencent", "baidu", "deepl", "fast-api", "ai"], "description": "Only fast-api and ai use nearby text. An omitted engine preserves the legacy AI-only route unless useDict is explicitly set." },
+                                  "useDict": { "type": "boolean", "description": "Defaults to true for requests that select an engine." },
+                                  "dictOnly": { "type": "boolean", "description": "On a dictionary miss return 204; never contact a translation provider." },
                                 },
                             },
                         },
@@ -900,11 +902,14 @@
                               "schema":
                                 {
                                   "type": "object",
-                                  "required": ["text"],
+                                  "required": ["text", "source"],
                                   "properties":
                                     {
                                       "text": { "type": "string" },
-                                      "source": { "enum": ["google", "ai"] },
+                                      "source": { "enum": ["dict", "tencent", "baidu", "deepl", "fast-api", "ai"] },
+                                      "word": { "type": "string" },
+                                      "phonetic": { "type": "string" },
+                                      "lemma": { "type": "string" },
                                       "cached": { "type": "boolean" },
                                       "dict": { "type": "array", "items": { "type": "object", "required": ["pos", "terms"],
                                         "properties":
@@ -918,9 +923,15 @@
                             },
                         },
                     },
+                  "204": { "description": "Dictionary-only request did not find an entry" },
+                  "412":
+                    {
+                      "description": "Selected provider is not configured",
+                      "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } },
+                    },
                   "429":
                     {
-                      "description": "Google rate limit",
+                      "description": "Provider rate limit",
                       "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } },
                     },
                   "default":
@@ -938,6 +949,104 @@
                 },
             },
         },
+      "/api/selection-translation/status": {
+        "get": {
+          "summary": "Report whether the bundled dictionary is ready",
+          "responses": {
+            "200": {
+              "description": "Local dictionary status",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "dictAvailable",
+                      "dictEntries"
+                    ],
+                    "properties": {
+                      "dictAvailable": {
+                        "type": "boolean"
+                      },
+                      "dictEntries": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/selection-translation/test": {
+        "post": {
+          "summary": "Translate a fixed sample with the saved provider configuration",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "engine"
+                  ],
+                  "properties": {
+                    "engine": {
+                      "enum": [
+                        "tencent",
+                        "baidu",
+                        "deepl",
+                        "fast-api"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Provider probe result (bypasses local dictionary and cache)",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "ok",
+                      "latencyMs"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "latencyMs": {
+                        "type": "integer"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Unknown provider or invalid request",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/api/overviews":
         {
           "get":
@@ -7871,6 +7980,70 @@
                 },
               "required": ["provider", "url", "hasKey"],
             },
+          "SelectionTranslationConfig": {
+            "description": "Omitted providers keep their saved configuration; omitted key with hasKey true keeps the saved key. Secrets are never returned.",
+            "type": "object",
+            "properties": {
+              "tencent": {
+                "type": "object",
+                "required": [
+                  "hasKey"
+                ],
+                "properties": {
+                  "secretId": {
+                    "type": "string"
+                  },
+                  "secretKey": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "hasKey": {
+                    "type": "boolean"
+                  },
+                  "region": {
+                    "type": "string",
+                    "default": "ap-beijing"
+                  }
+                }
+              },
+              "baidu": {
+                "type": "object",
+                "required": [
+                  "hasKey"
+                ],
+                "properties": {
+                  "appId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "hasKey": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "deepl": {
+                "type": "object",
+                "required": [
+                  "hasKey"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "hasKey": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "fastAPI": {
+                "$ref": "#/components/schemas/APIConnection"
+              }
+            }
+          },
           "AIConfig":
             {
               "type": "object",
@@ -7878,6 +8051,8 @@
                 {
                   "webSearch":
                     { "$ref": "#/components/schemas/WebSearchConfig" },
+                  "selectionTranslation":
+                    { "$ref": "#/components/schemas/SelectionTranslationConfig" },
                   "primary": { "type": "string" },
                   "models":
                     {

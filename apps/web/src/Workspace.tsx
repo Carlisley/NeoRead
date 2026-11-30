@@ -11,6 +11,7 @@ import {
   updateReaderLayout,
 } from "./neoread-layout";
 import { SelectionTranslation } from "./SelectionTranslation";
+import { selectionEngine, selectionHeadword } from "./selection-translation-config";
 import { selectionTranslateShortcut, useAltWordLookup } from "./useAltWordLookup";
 import { SearchResultText } from "./SearchResultText";
 import { LinkPreviewPanel } from "./LinkPreviewPanel";
@@ -192,6 +193,7 @@ export function Workspace({
   processing,
   onBack,
   onSettings,
+  onSelectionSettings,
 }: {
   document: ReaderDocument;
   active?: boolean;
@@ -199,6 +201,7 @@ export function Workspace({
   processing?: Processing;
   onBack: () => void;
   onSettings: () => void;
+  onSelectionSettings?: () => void;
 }) {
   const { aiConfig, setAIConfig, aiModelSaving } = useReaderStore();
   const readingMode = useReaderStore(
@@ -307,9 +310,8 @@ export function Workspace({
     pinned: boolean;
     trigger: "selection" | "auto" | "alt";
   } | null>(null);
-  const selectionEngine = theme.selectionTranslationEngine === "ai" ? "ai" : "google";
+  const onlineSelectionEngine = selectionEngine(theme.selectionTranslationEngine, aiConfig?.selectionTranslation);
   const autoSelectionTranslation = theme.selectionAutoTranslate === true;
-  const aiSelectionCacheScope = useMemo(() => aiConfig ? JSON.stringify(aiConfig) : undefined, [aiConfig]);
   const closeSelectionTranslation = useCallback(() => setTranslation(null), []);
   const pinSelectionTranslation = useCallback(() =>
     setTranslation((current) => current && { ...current, pinned: true }), []);
@@ -2012,10 +2014,16 @@ export function Workspace({
         key={doc.id}
         selection={active ? translation?.selection ?? null : null}
         localMatch={active && translation && translation.trigger !== "alt" &&
-          theme.selectionReuseDocumentTranslation !== false
+          theme.selectionReuseDocumentTranslation !== false &&
+          (selectionHeadword(translation.selection.text)?.includes(" ") ?? true)
           ? adapter?.findSelectionTranslation?.(translation.selection) : undefined}
-        engine={selectionEngine}
-        aiCacheScope={aiSelectionCacheScope}
+        engine={onlineSelectionEngine}
+        useDict={theme.selectionUseLocalDict !== false}
+        configScope={aiConfig ?? undefined}
+        onSettings={onSelectionSettings && (() => {
+          closeSelectionTranslation();
+          onSelectionSettings();
+        })}
         pinned={translation?.pinned}
         onPin={pinSelectionTranslation}
         onClose={closeSelectionTranslation}

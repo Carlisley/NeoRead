@@ -391,9 +391,11 @@ export interface ReaderLayout {
   /** Parallel mode stacks source and translation top and bottom. */
   stacked: boolean;
 }
-export type SelectionTranslationEngine = "google" | "ai";
+export type SelectionTranslationEngine =
+  | "tencent" | "baidu" | "deepl" | "fast-api" | "ai";
 export interface ReaderTheme {
   selectionTranslationEngine?: SelectionTranslationEngine;
+  selectionUseLocalDict?: boolean;
   selectionReuseDocumentTranslation?: boolean;
   selectionAutoTranslate?: boolean;
   selectionAltLookup?: boolean;
@@ -902,9 +904,17 @@ export interface WebSearchConfig {
   hasKey: boolean;
 }
 
+export interface SelectionTranslationConfig {
+  tencent?: { secretId?: string; secretKey?: string; hasKey: boolean; region?: string };
+  baidu?: { appId?: string; key?: string; hasKey: boolean };
+  deepl?: { key?: string; hasKey: boolean };
+  fastAPI?: APIConnection;
+}
+
 export interface AIConfig {
   /** Persistent search permissions and a search connection independent of the model. */
   webSearch?: WebSearchConfig;
+  selectionTranslation?: SelectionTranslationConfig;
   primary: string;
   models: Record<string, string>;
   efforts?: Record<string, Record<string, ReasoningEffort>>;

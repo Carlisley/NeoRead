@@ -32,6 +32,7 @@ import (
 type Server struct {
 	selectionCache         selectionTranslationCache
 	selectionDict          selectionDictionary
+	selectionEndpoints     *selectionProviderEndpoints // Tests override the upstream endpoints.
 	startupSettings        json.RawMessage
 	processingReady        <-chan struct{}
 	chatReservations       map[string]bool
@@ -187,6 +188,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/processing", s.processingList)
 	mux.HandleFunc("POST /api/translate-selection", s.translateSelection)
 	mux.HandleFunc("GET /api/selection-translation/status", s.selectionTranslationStatus)
+	mux.HandleFunc("POST /api/selection-translation/test", s.testSelectionProvider)
 	mux.HandleFunc("GET /api/overviews", s.listOverviewStatuses)
 	mux.HandleFunc("GET /api/documents/{id}/overview", s.getDocumentOverview)
 	mux.HandleFunc("POST /api/documents/{id}/overview", s.requestDocumentOverview)

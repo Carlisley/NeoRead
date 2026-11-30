@@ -939,7 +939,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Translate selected text with Google or AI; only AI receives nearby text */
+        /** Look up selected text locally or translate it with the selected provider */
         post: {
             parameters: {
                 query?: never;
@@ -954,10 +954,14 @@ export interface paths {
                         before?: string;
                         after?: string;
                         /**
-                         * @description Legacy requests without an engine use AI.
+                         * @description Only fast-api and ai use nearby text. An omitted engine preserves the legacy AI-only route unless useDict is explicitly set.
                          * @enum {unknown}
                          */
-                        engine?: "google" | "ai";
+                        engine?: "tencent" | "baidu" | "deepl" | "fast-api" | "ai";
+                        /** @description Defaults to true for requests that select an engine. */
+                        useDict?: boolean;
+                        /** @description On a dictionary miss return 204; never contact a translation provider. */
+                        dictOnly?: boolean;
                     };
                 };
             };
@@ -971,7 +975,10 @@ export interface paths {
                         "application/json": {
                             text: string;
                             /** @enum {unknown} */
-                            source?: "google" | "ai";
+                            source: "dict" | "tencent" | "baidu" | "deepl" | "fast-api" | "ai";
+                            word?: string;
+                            phonetic?: string;
+                            lemma?: string;
                             cached?: boolean;
                             dict?: {
                                 pos: string;
@@ -980,7 +987,23 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Google rate limit */
+                /** @description Dictionary-only request did not find an entry */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Selected provider is not configured */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Provider rate limit */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -991,6 +1014,102 @@ export interface paths {
                 };
                 /** @description Error */
                 default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/selection-translation/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report whether the bundled dictionary is ready */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Local dictionary status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            dictAvailable: boolean;
+                            dictEntries: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/selection-translation/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Translate a fixed sample with the saved provider configuration */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {unknown} */
+                        engine: "tencent" | "baidu" | "deepl" | "fast-api";
+                    };
+                };
+            };
+            responses: {
+                /** @description Provider probe result (bypasses local dictionary and cache) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                            latencyMs: number;
+                            text?: string;
+                            error?: string;
+                        };
+                    };
+                };
+                /** @description Unknown provider or invalid request */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6454,8 +6573,29 @@ export interface components {
             /** @description An empty key with hasKey=true preserves the saved key only at the same address. */
             hasKey: boolean;
         };
+        /** @description Omitted providers keep their saved configuration; omitted key with hasKey true keeps the saved key. Secrets are never returned. */
+        SelectionTranslationConfig: {
+            tencent?: {
+                secretId?: string;
+                secretKey?: string;
+                hasKey: boolean;
+                /** @default ap-beijing */
+                region: string;
+            };
+            baidu?: {
+                appId?: string;
+                key?: string;
+                hasKey: boolean;
+            };
+            deepl?: {
+                key?: string;
+                hasKey: boolean;
+            };
+            fastAPI?: components["schemas"]["APIConnection"];
+        };
         AIConfig: {
             webSearch?: components["schemas"]["WebSearchConfig"];
+            selectionTranslation?: components["schemas"]["SelectionTranslationConfig"];
             primary: string;
             models: {
                 [key: string]: string;

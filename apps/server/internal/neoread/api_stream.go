@@ -63,6 +63,7 @@ type completionRequest struct {
 	Tools            bool
 	Model, Effort    string
 	SupportedEfforts []string
+	DisableThinking  bool // Interactive fast translation; not the primary agent.
 	// MaxOutput is the model catalog output limit; zero retains the protocol default.
 	MaxOutput int
 }
@@ -144,6 +145,25 @@ func streamCompletion(ctx context.Context, c APIConnection, req completionReques
 	ctx, trace := traceAPI(ctx, c, req.Model)
 	endpoint := resolveAPIEndpoint(c)
 	rule := reasoningRule(endpoint, req.Model, req.SupportedEfforts)
+	noReasoningEffort := false
+	if req.DisableThinking {
+		// Apply only documented vendor extensions. A generic relay must
+		// expose a non-thinking model rather than assume extension support.
+		m := strings.ToLower(req.Model)
+		thinking := ""
+		switch endpoint.Vendor {
+		case "deepseek", "zhipu", "moonshot":
+			if rule.Thinking != "" || endpoint.Vendor == "deepseek" && m != "deepseek-chat" && m != "deepseek-reasoner" {
+				thinking = "disabled"
+			}
+		case "google":
+			noReasoningEffort = strings.HasPrefix(m, "gemini-2.5-flash")
+		case "openai":
+			noReasoningEffort = strings.HasPrefix(m, "gpt-5.") && strings.Contains(m, "pro") == false
+		}
+		req.Effort = ""
+		rule = apiReasoningRule{Mode: "fixed", Source: "selection", Thinking: thinking}
+	}
 	trace.Stage = "prepare"
 	trace.Requested = req.Effort
 	trace.Resolved = rule.resolve(req.Effort)
@@ -186,6 +206,9 @@ func streamCompletion(ctx context.Context, c APIConnection, req completionReques
 	messages := []completionMessage{{Role: "system", Content: in.systemPrompt()}, {Role: "user", Content: completionContent(in)}}
 	payload := map[string]any{"model": req.Model, "messages": messages, "stream": true, "n": 1, "stream_options": map[string]bool{"include_usage": true}}
 	rule.apply(payload, endpoint.Protocol, req.Effort, trace.Resolved)
+	if noReasoningEffort {
+		payload["reasoning_effort"] = "none"
+	}
 	applyOutputLimit(payload, endpoint.Protocol, req.MaxOutput)
 	switch endpoint.Protocol {
 	case "anthropic":

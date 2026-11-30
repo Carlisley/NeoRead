@@ -514,11 +514,13 @@ export function ReadingWorkspaces({
   jobs,
   onLibrary,
   onSettings,
+  onSelectionSettings,
 }: {
   theme: ReaderTheme;
   jobs: Processing[];
   onLibrary: () => void;
   onSettings: () => void;
+  onSelectionSettings?: () => void;
 }) {
   const { documents, tabIds, visitedTabs, active } = useReaderStore();
   return tabIds.map((id) => {
@@ -543,6 +545,7 @@ export function ReadingWorkspaces({
             processing={jobs.find((job) => job.documentId === id)}
             onBack={onLibrary}
             onSettings={onSettings}
+            onSelectionSettings={onSelectionSettings}
           />
         )}
       </div>

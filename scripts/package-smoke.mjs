@@ -102,6 +102,7 @@ try {
       cwd: temporary,
       env: {
         ...process.env,
+        NEOREAD_DICT_DB: "",
         NEOREAD_TOKEN: token,
         NEOREAD_NODE: electron,
         NEOREAD_AGENT: join(resources, "agent.asar/dist/main.mjs"),
@@ -143,6 +144,24 @@ try {
       signal: AbortSignal.timeout(10000),
     });
   assert.equal((await request("/api/documents", false)).status, 401);
+  const dictionary = await request("/api/selection-translation/status");
+  const dictionaryStatus = await dictionary.json();
+  assert.equal(dictionary.status, 200);
+  assert.equal(dictionaryStatus.dictAvailable, true, "Bundled dictionary failed to open");
+  assert.ok(dictionaryStatus.dictEntries > 0, "Bundled dictionary is empty");
+  if (!process.env.NEOREAD_BUILD_ECDICT_DB) {
+    const lookup = await fetch(ready.url + "/api/translate-selection", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ engine: "ai", text: "matrices", dictOnly: true }),
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(lookup.status, 200);
+    const result = await lookup.json();
+    assert.equal(result.source, "dict");
+    assert.equal(result.lemma, "matrix");
+    assert.ok(result.phonetic);
+  }
   const documents = await request("/api/documents");
   assert.equal(documents.status, 200);
   // A fresh library includes the bundled onboarding paper.
