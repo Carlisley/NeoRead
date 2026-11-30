@@ -36,6 +36,7 @@ import type {
   Provider,
   Message,
   ReaderTheme,
+  SelectionTranslationEngine,
   SourceReference,
   Processing,
   ProcessingUsage,
@@ -104,6 +105,8 @@ function chatAttachmentPath(documentId: string, attachmentId?: string) {
 }
 
 export type ChatAttachmentText = components["schemas"]["ChatAttachmentText"];
+export type SelectionTranslationResult =
+  paths["/api/translate-selection"]["post"]["responses"][200]["content"]["application/json"];
 export const client = createClient<paths>();
 client.use({
   onRequest({ request }) {
@@ -468,10 +471,15 @@ export const api = {
   translateSelection: (
     selection: { text: string; context?: { before: string; after: string } },
     signal: AbortSignal,
+    engine?: SelectionTranslationEngine,
   ) =>
-    request<{ text: string }>("/api/translate-selection", {
+    request<SelectionTranslationResult>("/api/translate-selection", {
       method: "POST",
-      body: JSON.stringify({ text: selection.text, ...selection.context }),
+      body: JSON.stringify({
+        text: selection.text,
+        ...(engine !== "google" ? selection.context : {}),
+        engine,
+      }),
       signal,
     }),
   annotationStream: async (

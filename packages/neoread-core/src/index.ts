@@ -391,7 +391,12 @@ export interface ReaderLayout {
   /** Parallel mode stacks source and translation top and bottom. */
   stacked: boolean;
 }
+export type SelectionTranslationEngine = "google" | "ai";
 export interface ReaderTheme {
+  selectionTranslationEngine?: SelectionTranslationEngine;
+  selectionReuseDocumentTranslation?: boolean;
+  selectionAutoTranslate?: boolean;
+  selectionAltLookup?: boolean;
   /** Ordered open documents and the selected document; null selects the library. */
   readingSession?: { documentIds: string[]; activeId: string | null };
   /** Open documents in tabs; otherwise opening one replaces the current document. */
@@ -620,6 +625,8 @@ export interface ReaderAdapter {
   previous(): Promise<void>;
   search(query: string): Promise<SearchResult[]>;
   getSelection(): ReaderSelection | null;
+  /** Find a completed, local translation for the original selection. */
+  findSelectionTranslation?(selection: ReaderSelection): string | undefined;
   clearSelection(): void;
   highlight(annotations: Annotation[]): Promise<void>;
   setTheme(theme: ReaderTheme): Promise<void>;

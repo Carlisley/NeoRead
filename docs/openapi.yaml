@@ -859,7 +859,7 @@
         {
           "post":
             {
-              "summary": "Translate selected text using at most 30 nearby words on each side",
+              "summary": "Translate selected text with Google or AI; only AI receives nearby text",
               "requestBody":
                 {
                   "required": true,
@@ -882,6 +882,7 @@
                                     },
                                   "before": { "type": "string" },
                                   "after": { "type": "string" },
+                                  "engine": { "enum": ["google", "ai"], "description": "Legacy requests without an engine use AI." },
                                 },
                             },
                         },
@@ -901,10 +902,26 @@
                                   "type": "object",
                                   "required": ["text"],
                                   "properties":
-                                    { "text": { "type": "string" } },
+                                    {
+                                      "text": { "type": "string" },
+                                      "source": { "enum": ["google", "ai"] },
+                                      "cached": { "type": "boolean" },
+                                      "dict": { "type": "array", "items": { "type": "object", "required": ["pos", "terms"],
+                                        "properties":
+                                          {
+                                            "pos": { "type": "string" },
+                                            "terms": { "type": "array", "items": { "type": "string" } },
+                                          },
+                                      } },
+                                    },
                                 },
                             },
                         },
+                    },
+                  "429":
+                    {
+                      "description": "Google rate limit",
+                      "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } },
                     },
                   "default":
                     {

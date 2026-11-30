@@ -939,7 +939,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Translate selected text using at most 30 nearby words on each side */
+        /** Translate selected text with Google or AI; only AI receives nearby text */
         post: {
             parameters: {
                 query?: never;
@@ -953,6 +953,11 @@ export interface paths {
                         text: string;
                         before?: string;
                         after?: string;
+                        /**
+                         * @description Legacy requests without an engine use AI.
+                         * @enum {unknown}
+                         */
+                        engine?: "google" | "ai";
                     };
                 };
             };
@@ -965,7 +970,23 @@ export interface paths {
                     content: {
                         "application/json": {
                             text: string;
+                            /** @enum {unknown} */
+                            source?: "google" | "ai";
+                            cached?: boolean;
+                            dict?: {
+                                pos: string;
+                                terms: string[];
+                            }[];
                         };
+                    };
+                };
+                /** @description Google rate limit */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description Error */

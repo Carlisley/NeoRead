@@ -30,6 +30,7 @@ import (
 )
 
 type Server struct {
+	selectionCache selectionTranslationCache
 	startupSettings        json.RawMessage
 	processingReady        <-chan struct{}
 	chatReservations       map[string]bool
