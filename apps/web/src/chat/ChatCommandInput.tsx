@@ -36,6 +36,7 @@ export function ChatCommandInput({
   onNew,
   onExit,
   onSend,
+  onPasteFiles,
 }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   documentId: string;
@@ -47,6 +48,7 @@ export function ChatCommandInput({
   onNew: () => void;
   onExit: () => void;
   onSend: () => void;
+  onPasteFiles?: (files: File[]) => void;
 }) {
   const listId = useId();
   const [mode, setMode] = useState<"commands" | "prompts" | null>(null);
@@ -197,6 +199,21 @@ export function ChatCommandInput({
           aria-activedescendant={selected >= 0 ? optionId(selected) : undefined}
           value={value}
           aria-busy={drafting || undefined}
+          onPaste={(event) => {
+            if (!onPasteFiles) return;
+            const clipboard = event.clipboardData;
+            const files = Array.from(clipboard.files ?? []);
+            if (!files.length) {
+              for (const item of Array.from(clipboard.items ?? [])) {
+                const file = item.kind === "file" ? item.getAsFile() : null;
+                if (file) files.push(file);
+              }
+            }
+            if (files.length) {
+              event.preventDefault();
+              onPasteFiles(files);
+            }
+          }}
           onBlur={close}
           onChange={(event) => {
             const next = event.currentTarget.value;

@@ -107,7 +107,17 @@ import { SessionPicker } from "./chat/SessionPicker";
 import { ChatCommandInput } from "./chat/ChatCommandInput";
 import { createDocumentChatSession } from "./chat/create-session";
 import { AssistantPanel } from "./chat/AssistantPanel";
-import { ImagePreview, imageLabel } from "./ImagePreview";
+import { ImagePreview } from "./ImagePreview";
+import {
+  ChatAttachmentList,
+  ChatAttachmentPicker,
+  ChatTextAttachmentPreview,
+  chatAttachmentName,
+  chatImageURL,
+  isChatFile,
+  useChatAttachmentDrop,
+  useChatAttachments,
+} from "./chat/ChatAttachments";
 import { readingContext } from "./chat/reading-context";
 import { referenceLabel } from "./references";
 import { ReferenceNavigation } from "./reference-navigation";
@@ -457,11 +467,13 @@ export function Workspace({
   const [prompt, setPrompt] = useState("");
   const [skill, setSkill] = useState<string>();
   const [quotes, setQuotes] = useState<ReaderSelection[]>([]);
-  const [images, setImages] = useState<ImageAttachment[]>([]);
   const [previewImage, setPreviewImage] = useState<ImageAttachment>();
+  const [previewFile, setPreviewFile] = useState<ImageAttachment>();
+  const previewAttachment = (item: ImageAttachment) =>
+    isChatFile(item) ? setPreviewFile(item) : setPreviewImage(item);
   const renderPreviewImage = useMemo(
     () =>
-      previewImage && renderBlockImage
+      previewImage && previewImage.kind !== "image" && renderBlockImage
         ? (signal: AbortSignal) => renderBlockImage(previewImage.id, signal)
         : undefined,
     [previewImage, renderBlockImage],
@@ -473,19 +485,20 @@ export function Workspace({
       {
         prompt: string;
         quotes: ReaderSelection[];
-        images: ImageAttachment[];
         skill?: string;
       }
     >(),
   );
-  const composerValue = useRef({ prompt, quotes, images, skill });
-  composerValue.current = { prompt, quotes, images, skill };
+  const composerValue = useRef({ prompt, quotes, skill });
+  composerValue.current = { prompt, quotes, skill };
   const composerKey = `${doc.id}:${currentSession?.id ?? ""}`;
+  const composerKeyRef = useRef(composerKey);
+  composerKeyRef.current = composerKey;
+  const composerAttachments = useChatAttachments(doc.id, composerKey);
   useEffect(() => {
     const saved = composerDrafts.current.get(composerKey);
     setPrompt(saved?.prompt ?? "");
     setQuotes(saved?.quotes ?? []);
-    setImages(saved?.images ?? []);
     setSkill(saved?.skill);
     return () => {
       composerDrafts.current.set(composerKey, composerValue.current);
@@ -548,6 +561,10 @@ export function Workspace({
   const sendSerial = useRef(0);
   const [preparing, setSending] = useState(false);
   const sending = preparing || chat.busy;
+  const attachmentDrop = useChatAttachmentDrop(
+    composerAttachments.addFiles,
+    !currentSession || sending,
+  );
   const [pageInput, setPageInput] = useState("");
   useEffect(() => {
     if (doc.type !== "pdf") return;
@@ -929,20 +946,39 @@ export function Workspace({
     }
   };
   const send = async (
-    question = prompt,
+    question?: string,
     selected = quotes,
     useSection = false,
-    attachments = images,
+    attachments?: ImageAttachment[],
     directImage = false,
   ) => {
-    if (abort.current || session.getSnapshot().busy || aiModelSaving) return;
+    const fromComposer = question === undefined;
+    if (
+      abort.current ||
+      session.getSnapshot().busy ||
+      aiModelSaving ||
+      (fromComposer && composerAttachments.hasPending())
+    )
+      return;
+    question ??= prompt;
+    // Shortcuts for explaining a selection or figure must not send external
+    // draft files: only the composer intentionally sends those attachments.
+    const outgoing =
+      attachments ??
+      (fromComposer
+        ? composerAttachments.items
+        : composerAttachments.items.filter(
+            (item) => !item.kind || item.kind === "block",
+          ));
     if (!provider) {
       toast.info("请先在设置中选择 Agent SDK");
       onSettings();
       return;
     }
-    if (!question.trim() && attachments.length)
-      question = "请解释附件中的图表或公式。";
+    if (!question.trim() && outgoing.length)
+      question = outgoing.some((item) => item.kind && item.kind !== "block")
+        ? "请分析这些附件的主要内容。"
+        : "请解释附件中的图表或公式。";
     if (!question.trim()) return;
     if (!session.getSnapshot().loaded) {
       toast.error("对话记录尚未加载，请重新加载。");
@@ -959,14 +995,10 @@ export function Workspace({
         adapter,
         selected,
         useSection,
-        attachments.length > 0,
+        outgoing.some((item) => !isChatFile(item)),
       );
       const { context } = captured;
       if (controller.signal.aborted) return;
-      if (!directImage) {
-        setPrompt("");
-        setSkill((current) => (current === skill ? undefined : current));
-      }
       await session.send({
         provider,
         webSearch,
@@ -975,22 +1007,34 @@ export function Workspace({
         context,
         references: captured.references,
         readingLocation: captured.readingLocation,
-        attachments,
+        attachments: outgoing,
       });
       if (serial !== sendSerial.current) return;
-      const answer = session.getSnapshot().pending;
-      if (
-        !directImage &&
-        ["saved", "syncing"].includes(
-          session.getSnapshot().pending?.phase || "",
-        )
-      ) {
-        setQuotes([]);
-        setImages((current) =>
-          current.filter(
-            (image) => !attachments.some((sent) => sent.id === image.id),
-          ),
-        );
+      const { pending: answer, messages: savedMessages } =
+        session.getSnapshot();
+      const accepted =
+        answer &&
+        (answer.phase === "saved" ||
+          answer.phase === "syncing" ||
+          savedMessages.some(
+            (message) => message.id === answer.input.userMessageId,
+          ));
+      if (!directImage && accepted) composerAttachments.confirmSent(outgoing);
+      if (fromComposer && accepted) {
+        if (composerKeyRef.current === composerKey) {
+          setPrompt((current) => (current === prompt ? "" : current));
+          setSkill((current) => (current === skill ? undefined : current));
+          setQuotes((current) => (current === quotes ? [] : current));
+        } else {
+          const draft = composerDrafts.current.get(composerKey);
+          if (draft) {
+            composerDrafts.current.set(composerKey, {
+              prompt: draft.prompt === prompt ? "" : draft.prompt,
+              skill: draft.skill === skill ? undefined : draft.skill,
+              quotes: draft.quotes === quotes ? [] : draft.quotes,
+            });
+          }
+        }
       }
       return answer?.phase === "saved" ? answer.savedId : undefined;
     } catch (e) {
@@ -1022,7 +1066,10 @@ export function Workspace({
     }
   };
   // Requests from the translation pane quote the translation after its source.
-  const explainBlock = (source: ReaderSelection, translation?: ReaderSelection) =>
+  const explainBlock = (
+    source: ReaderSelection,
+    translation?: ReaderSelection,
+  ) =>
     void send(
       translation
         ? "请解释这段原文的含义，引用依次为原文及其译文；区分原文结论与你的补充说明。"
@@ -1085,15 +1132,7 @@ export function Workspace({
       );
       return;
     }
-    if (images.some((item) => item.id === image.id)) {
-      composeInput.current?.focus();
-      return;
-    }
-    if (images.length >= 4) {
-      toast.info("每次最多附加 4 张图片");
-      return;
-    }
-    setImages((current) => [...current, image]);
+    composerAttachments.addBlock(image);
     requestAnimationFrame(() => composeInput.current?.focus());
   };
   // EPUB paragraphs offer the PDF block actions; image blocks are served as
@@ -1145,41 +1184,6 @@ export function Workspace({
       true,
     );
   };
-  const imageAttachments = (items: ImageAttachment[], removable = false) => (
-    <div className="image-attachments">
-      {items.map((image) => (
-        <div key={image.id} className="image-attachment">
-          <Button
-            className="attachment-preview"
-            variant="ghost"
-            aria-label={`查看附件：${imageLabel(image)}`}
-            onClick={() => setPreviewImage(image)}
-          >
-            <img
-              src={blockImageURL(doc.id, image.id)}
-              alt={imageLabel(image)}
-            />
-            <span>{imageLabel(image)}</span>
-          </Button>
-          {removable && (
-            <Button
-              className="attachment-remove"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`移除附件：${imageLabel(image)}`}
-              onClick={() =>
-                setImages((current) =>
-                  current.filter((item) => item.id !== image.id),
-                )
-              }
-            >
-              <X />
-            </Button>
-          )}
-        </div>
-      ))}
-    </div>
-  );
   const pageNavigation = (
     <div className="page-navigation">
       <IconButton
@@ -1222,7 +1226,7 @@ export function Workspace({
     draft:
       !!prompt.trim() ||
       quotes.length > 0 ||
-      images.length > 0 ||
+      composerAttachments.hasDrafts() ||
       (noteOpen && !!note.trim()),
     saving: noteSaving || annotationSaving.current,
   };
@@ -1667,6 +1671,8 @@ export function Workspace({
               <TabsContent
                 value="ai"
                 className="ai-panel"
+                {...attachmentDrop.handlers}
+                data-file-over={attachmentDrop.over || undefined}
                 style={
                   {
                     "--assistant-font-scale": assistantSize,
@@ -1780,8 +1786,11 @@ export function Workspace({
                   }
                   extras={(message) => (
                     <>
-                      {!!message.attachments?.length &&
-                        imageAttachments(message.attachments)}
+                      <ChatAttachmentList
+                        documentId={doc.id}
+                        items={message.attachments ?? []}
+                        onPreview={previewAttachment}
+                      />
                     </>
                   )}
                   references={(message) => (
@@ -1827,7 +1836,19 @@ export function Workspace({
                       ))}
                     </div>
                   )}
-                  {!!images.length && imageAttachments(images, true)}
+                  {attachmentDrop.over && (
+                    <div className="chat-attachment-drop" aria-hidden="true">
+                      松开以添加到对话
+                    </div>
+                  )}
+                  <ChatAttachmentList
+                    documentId={doc.id}
+                    items={composerAttachments.items}
+                    uploads={composerAttachments.uploads}
+                    onPreview={previewAttachment}
+                    onRemove={sending ? undefined : composerAttachments.remove}
+                    onCancel={composerAttachments.cancel}
+                  />
                   <ChatCommandInput
                     key={composerKey}
                     documentId={doc.id}
@@ -1839,11 +1860,20 @@ export function Workspace({
                     onSkillChange={setSkill}
                     onNew={() => void newChatSession()}
                     onExit={() => setRight(false)}
+                    onPasteFiles={
+                      currentSession && !sending
+                        ? composerAttachments.addFiles
+                        : undefined
+                    }
                     onSend={() => {
                       if (adapter && !sending) void send();
                     }}
                   />
                   <div className="compose-footer">
+                    <ChatAttachmentPicker
+                      disabled={!currentSession || sending}
+                      onFiles={composerAttachments.addFiles}
+                    />
                     <ModelSelector
                       key={provider}
                       disabled={sending || !currentSession}
@@ -1869,7 +1899,8 @@ export function Workspace({
                           !adapter ||
                           aiModelSaving ||
                           !provider ||
-                          (!prompt.trim() && !images.length)
+                          !!composerAttachments.uploads.length ||
+                          (!prompt.trim() && !composerAttachments.items.length)
                         }
                         onClick={() => void send()}
                       >
@@ -1974,11 +2005,19 @@ export function Workspace({
       {active && previewImage && (
         <ImagePreview
           key={previewImage.id}
-          title={imageLabel(previewImage)}
-          alt={previewImage.caption || imageLabel(previewImage)}
-          src={blockImageURL(doc.id, previewImage.id)}
+          title={chatAttachmentName(previewImage)}
+          alt={previewImage.caption || chatAttachmentName(previewImage)}
+          src={chatImageURL(doc.id, previewImage)}
           render={renderPreviewImage}
           onClose={() => setPreviewImage(undefined)}
+        />
+      )}
+      {active && previewFile && (
+        <ChatTextAttachmentPreview
+          key={previewFile.id}
+          documentId={doc.id}
+          item={previewFile}
+          onClose={() => setPreviewFile(undefined)}
         />
       )}
       {active && exportingNotes && (

@@ -2544,6 +2544,94 @@ kbd {
   right: 0;
   background: var(--popover);
 }
+
+/* A file over the assistant panel is a chat attachment, not a library import. */
+.ai-panel[data-file-over] .chat-compose {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+.chat-compose {
+  position: relative;
+}
+.chat-attachment-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--background) 94%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  pointer-events: none;
+}
+.compose-footer .model-select-trigger {
+  margin-inline-end: auto;
+  max-width: calc(100% - 76px);
+}
+.attachment-preview > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-file-attachment {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.chat-file-attachment .attachment-preview {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 9px;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  text-align: start;
+}
+.chat-file-attachment[data-removable="true"] .attachment-preview {
+  padding-inline-end: 30px;
+}
+.chat-file-attachment .attachment-remove {
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+}
+.chat-file-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.chat-file-name > span {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-file-name > small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+[data-slot="dialog-content"].chat-text-preview {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-text-preview pre {
+  max-height: min(65dvh, 620px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
 [data-slot="dialog-content"].image-preview-dialog {
   width: min(1040px, calc(100vw - 48px));
   max-width: none;
