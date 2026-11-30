@@ -20,6 +20,28 @@ const promptPrefix = "/prompt ";
 const slashQuery = /^\/[^\s/]*$/;
 const createSkillRequest = /^\/create-skill\s([\s\S]*)$/i;
 
+const pastedExtByMime: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+function normalizePastedFile(file: File): File {
+  const name = file.name.trim();
+  if (name && name.toLowerCase() !== "blob") return file;
+  const ext = pastedExtByMime[file.type.toLowerCase()];
+  const fallback = ext
+    ? `截图.${ext}`
+    : file.type.toLowerCase() === "application/pdf"
+      ? "粘贴文档.pdf"
+      : "粘贴文件.txt";
+  return new File([file], fallback, {
+    type: file.type,
+    lastModified: file.lastModified,
+  });
+}
+
 type CommandOption =
   | { kind: "command"; command: (typeof commands)[number] }
   | { kind: "skill"; skill: SkillSummary }
@@ -211,7 +233,7 @@ export function ChatCommandInput({
             }
             if (files.length) {
               event.preventDefault();
-              onPasteFiles(files);
+              onPasteFiles(files.map(normalizePastedFile));
             }
           }}
           onBlur={close}

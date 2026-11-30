@@ -496,6 +496,15 @@ export function Workspace({
   composerKeyRef.current = composerKey;
   const composerAttachments = useChatAttachments(doc.id, composerKey);
   useEffect(() => {
+    if (!sessions.length) return;
+    const valid = new Set(sessions.map((s) => `${doc.id}:${s.id}`));
+    valid.add(composerKey);
+    composerAttachments.prune(valid);
+    for (const key of composerDrafts.current.keys()) {
+      if (!valid.has(key)) composerDrafts.current.delete(key);
+    }
+  }, [doc.id, sessions, composerKey]);
+  useEffect(() => {
     const saved = composerDrafts.current.get(composerKey);
     setPrompt(saved?.prompt ?? "");
     setQuotes(saved?.quotes ?? []);

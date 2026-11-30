@@ -282,3 +282,45 @@ it("keeps existing illustrations and new file previews side by side in history",
   await act(async () => button("查看附件：method.tex")?.click());
   expect(preview).toHaveBeenCalledWith(file);
 });
+
+it("gives unnamed or blob pasted screenshots a readable filename", async () => {
+  vi.mocked(api.uploadChatAttachment).mockImplementation(async (_id, file) =>
+    uploaded(file.name, "image"),
+  );
+  await act(async () => root.render(<Composer />));
+  const area = host.querySelector<HTMLTextAreaElement>("textarea")!;
+  const unnamed = new File(["png"], "", { type: "image/png" });
+  const blobNamed = new File(["jpg"], "blob", { type: "image/jpeg" });
+  await act(async () =>
+    area.dispatchEvent(
+      eventWithData("paste", "clipboardData", {
+        files: [unnamed, blobNamed],
+        items: [],
+      }),
+    ),
+  );
+  expect(
+    vi.mocked(api.uploadChatAttachment).mock.calls.map(([, f]) => f.name),
+  ).toEqual(["截图.png", "截图.jpg"]);
+});
+
+it("prunes drafts for deleted sessions and clears hasDrafts", async () => {
+  let apiRef!: ReturnType<typeof useChatAttachments>;
+  function Harness({ draft }: { draft: string }) {
+    apiRef = useChatAttachments("doc", draft);
+    return null;
+  }
+  const saved = uploaded("draft.md", "text");
+  vi.mocked(api.uploadChatAttachment).mockResolvedValueOnce(saved);
+  await act(async () => root.render(<Harness draft="doc:s1" />));
+  await act(async () => {
+    apiRef.addFiles([new File(["hello"], "draft.md")]);
+  });
+  expect(apiRef.hasDrafts()).toBe(true);
+  await act(async () => root.render(<Harness draft="doc:s2" />));
+  await act(async () => {
+    apiRef.prune(new Set(["doc:s2"]));
+  });
+  expect(api.deleteChatAttachment).toHaveBeenCalledWith("doc", saved.id);
+  expect(apiRef.hasDrafts()).toBe(false);
+});

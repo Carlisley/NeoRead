@@ -204,7 +204,7 @@ func (s *Server) uploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 		a.ID, a.Kind, a.Label, a.MimeType = "cp-"+id(), "pdf", "pdf", "application/pdf"
 		a.text, a.Page, a.ExtractedPages, a.Truncated = pdf.Text, pdf.Pages, pdf.ExtractedPages, pdf.Truncated
 	case supportedChatText(ext) ||
-		(ext == "" && detected == "text/plain" && (strings.HasPrefix(provided, "text/") || provided == "application/json")):
+		(ext == "" && detected == "text/plain" && (provided == "" || provided == "application/octet-stream" || strings.HasPrefix(provided, "text/") || provided == "application/json")):
 		if size > maxChatTextBytes {
 			reject(413, "size", "文本或代码文件不能超过 512 KiB")
 			return

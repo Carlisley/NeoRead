@@ -273,6 +273,20 @@ func TestChatAttachmentSessionRetryAndFollowUpWithTextOnlyModel(t *testing.T) {
 	}
 }
 
+func TestChatAttachmentExtensionlessPlainText(t *testing.T) {
+	s, _ := processingFixture(t)
+	s.Token = "test-secret"
+	// multipart.CreateFormFile sends application/octet-stream, matching Windows
+	// browsers for extensionless files like README or Makefile.
+	readme := requireChatUpload(t, s, "README", []byte("NeoRead notes\nline 2\n"), "text")
+	if readme.Name != "README" || readme.CharCount == 0 {
+		t.Fatalf("unexpected extensionless text upload: %+v", readme)
+	}
+	if w := uploadChatFile(t, s, "README", []byte("binary\x00data")); w.Code != 415 && w.Code != 422 {
+		t.Fatalf("binary extensionless file must be rejected: %d %s", w.Code, w.Body.String())
+	}
+}
+
 func TestChatAttachmentRealPDF(t *testing.T) {
 	if os.Getenv("NEOREAD_TEST_CHAT_PDF") != "1" {
 		t.Skip("set NEOREAD_TEST_CHAT_PDF=1 with the built corpus worker")

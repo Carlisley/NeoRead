@@ -185,6 +185,19 @@ export function useChatAttachments(documentId: string, draftKey: string) {
       ),
     );
   }
+  function prune(validKeys: ReadonlySet<string>) {
+    let changed = false;
+    for (const [key, slots] of drafts.current) {
+      if (key === draftKey || validKeys.has(key)) continue;
+      for (const slot of slots) {
+        if ("abort" in slot) slot.abort.abort();
+        else deleteDraft(slot.item);
+      }
+      drafts.current.delete(key);
+      changed = true;
+    }
+    if (changed) refresh();
+  }
 
   const slots = get();
   return {
@@ -197,6 +210,7 @@ export function useChatAttachments(documentId: string, draftKey: string) {
     remove,
     cancel,
     confirmSent,
+    prune,
   };
 }
 
