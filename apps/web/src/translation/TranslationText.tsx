@@ -193,8 +193,15 @@ export function ReflowSource({
 }) {
   const text = block.image ? block.caption || block.text : block.text;
   if (!text.trim()) return null;
+  // Enable Chromium's English hyphenation dictionary when justifying Latin prose.
+  const latinSource =
+    /[A-Za-z]{3,}/.test(text) && !/[\u4e00-\u9fff]/.test(text);
   return (
-    <div className="reflow-source" data-reflow-source={block.id}>
+    <div
+      className="reflow-source"
+      data-reflow-source={block.id}
+      lang={latinSource ? "en" : undefined}
+    >
       {reflowSourceParts(text, translation).map(
         ({ text: part, display }, i) => (
           <span

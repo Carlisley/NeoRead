@@ -480,6 +480,16 @@
   line-height: 1.68;
   letter-spacing: 0.003em;
 }
+.pdf-reading[data-reflow]
+  section[data-reflow-block]:not([data-label="doc_title"]):not(
+    [data-label="paragraph_title"]
+  )
+  .reflow-source {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
 .pdf-reading[data-reflow][data-reading-mode="parallel"] .reflow-source {
   margin-bottom: 0.55em;
 }
@@ -492,6 +502,7 @@
   border-left: 2.5px solid var(--reflow-translation-border);
   color: var(--reflow-translation-color);
   letter-spacing: 0.015em;
+  text-align: justify;
   transition: border-color 160ms ease;
 }
 .pdf-reading[data-reflow][data-reading-mode="parallel"]
