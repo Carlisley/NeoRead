@@ -105,6 +105,7 @@ export function PDFReadingView({
   searchResults = [],
   searchQuery = "",
   onReady,
+  onTranslations,
   events,
 }: {
   document: ReaderDocument;
@@ -123,6 +124,7 @@ export function PDFReadingView({
   searchResults?: SearchResult[];
   searchQuery?: string;
   onReady: (adapter: ReaderAdapter, toc: TOCItem[]) => void;
+  onTranslations?: (translations: TranslationBlock[]) => void;
   events: ReaderEvents;
 }) {
   const { swapped, sourceWidth } = readerLayout(theme.readerLayout);
@@ -148,6 +150,9 @@ export function PDFReadingView({
   if (blockLayout.blocks !== blocks) setBlockLayout({ blocks, layoutRevision });
   const translations =
     blockLayout.layoutRevision === layoutRevision ? streamed : noTranslations;
+  useEffect(() => {
+    onTranslations?.(translations);
+  }, [onTranslations, translations]);
   const [popup, setPopup] = useState<{ block: PDFBlock; rect: DOMRect }>();
   const [engine, setEngine] = useState<ReaderAdapter>();
   const [focusedBlock, setFocusedBlock] = useState<string>();

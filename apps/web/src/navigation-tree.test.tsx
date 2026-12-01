@@ -614,3 +614,71 @@ it("does not move the viewport while the user selects navigation entries", async
   expect(scroll().scrollTop).toBe(230);
   expect(mocks.save).not.toHaveBeenCalled();
 });
+
+it("renders translated headings in zh, bilingual, and en modes and cycles via the toolbar button", async () => {
+  const onLanguageChange = vi.fn();
+  const blocks = [
+    {
+      id: "b1",
+      page: 1,
+      label: "paragraph_title" as const,
+      text: "1 Parent",
+      bounds: { x: 0.1, y: 0.1, width: 0.8, height: 0.04 },
+    },
+  ];
+  const translations = [
+    {
+      blockId: "b1",
+      sourceHash: "h",
+      status: "complete" as const,
+      sentences: [{ source: "1 Parent", target: "1 父章节" }],
+    },
+  ];
+  const mount = (language: "zh" | "bilingual" | "en") =>
+    act(async () => {
+      root.render(
+        <NavigationTree
+          documentId="d"
+          type="pdf"
+          outline={outline}
+          blocks={blocks}
+          translations={translations}
+          language={language}
+          onLanguageChange={onLanguageChange}
+          deleting={deleting}
+          onDeleteBookmark={removeBookmark}
+          annotations={[]}
+          go={go}
+        />,
+      );
+    });
+
+  await mount("zh");
+  const firstLink = host.querySelector<HTMLButtonElement>(".navigation-link")!;
+  expect(firstLink.querySelector(".navigation-label")?.textContent).toBe(
+    "父章节",
+  );
+  expect(firstLink.querySelector(".navigation-sublabel")).toBeNull();
+  expect(firstLink.title).toBe("父章节\nParent");
+  const toggle = host.querySelector<HTMLButtonElement>(
+    '[aria-label="切换目录语言"]',
+  )!;
+  expect(toggle.textContent).toBe("中");
+  await act(async () => toggle.click());
+  expect(onLanguageChange).toHaveBeenLastCalledWith("bilingual");
+
+  await mount("bilingual");
+  expect(
+    host.querySelector(".navigation-link .navigation-sublabel")?.textContent,
+  ).toBe("Parent");
+  await act(async () => toggle.click());
+  expect(onLanguageChange).toHaveBeenLastCalledWith("en");
+
+  await mount("en");
+  expect(
+    host.querySelector(".navigation-link .navigation-label")?.textContent,
+  ).toBe("Parent");
+  expect(
+    host.querySelector(".navigation-link .navigation-sublabel"),
+  ).toBeNull();
+});

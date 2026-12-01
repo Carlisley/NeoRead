@@ -461,6 +461,8 @@ export interface ReaderTheme {
   linkTranslationAnnotations?: boolean;
   /** Softly dim non-hovered sentences in the active paragraph during hover. */
   sentenceSpotlight?: boolean;
+  /** Sidebar outline display language: translated Chinese, original, or bilingual. */
+  tocLanguage?: "zh" | "en" | "bilingual";
   /** The active reading mode uses a reflowed text column. */
   textReflow?: boolean;
   /** Show only reflowed source text in PDF original mode. */
@@ -537,6 +539,7 @@ export const defaultTheme: ReaderTheme = {
   translationFontWeight: "normal",
   linkTranslationAnnotations: true,
   sentenceSpotlight: true,
+  tocLanguage: "zh",
   textReflow: false,
   sourceReflow: false,
   blockFocus: true,

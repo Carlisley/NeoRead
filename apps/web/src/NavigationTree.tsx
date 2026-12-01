@@ -16,6 +16,7 @@ import type {
   NavigationEdit,
   PDFBlock,
   TOCItem,
+  TranslationBlock,
 } from "@neoread/core";
 import { Button } from "@neoread/ui/components/button";
 import { ScrollArea } from "@neoread/ui/components/scroll-area";
@@ -43,6 +44,24 @@ import {
   type NavigationItem,
 } from "./navigation-model";
 import { epubNavigationOrders } from "./epub-navigation-order";
+import { buildTOCTranslations } from "./toc-translations";
+
+export type TOCLanguage = "zh" | "en" | "bilingual";
+const tocLanguageCycle: Record<TOCLanguage, TOCLanguage> = {
+  zh: "bilingual",
+  bilingual: "en",
+  en: "zh",
+};
+const tocLanguageChip: Record<TOCLanguage, string> = {
+  zh: "中",
+  bilingual: "双",
+  en: "英",
+};
+const tocLanguageTip: Record<TOCLanguage, string> = {
+  zh: "目录语言：中文（点击切换双语）",
+  bilingual: "目录语言：双语（点击切换英文）",
+  en: "目录语言：英文（点击切换中文）",
+};
 
 export function NavigationTree({
   documentId,
@@ -55,6 +74,9 @@ export function NavigationTree({
   go,
   location,
   visible: panelVisible = true,
+  translations,
+  language = "zh",
+  onLanguageChange,
 }: {
   documentId: string;
   type: "pdf" | "epub";
@@ -66,6 +88,9 @@ export function NavigationTree({
   go: (location: DocumentLocation) => void;
   location?: DocumentLocation;
   visible?: boolean;
+  translations?: TranslationBlock[];
+  language?: TOCLanguage;
+  onLanguageChange?: (language: TOCLanguage) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const followRow = useRef<HTMLDivElement>(null);
@@ -337,6 +362,10 @@ export function NavigationTree({
       if (alive.current) setResolving(false);
     }
   }
+  const translatedTitles = useMemo(
+    () => buildTOCTranslations(flat, blocks, translations),
+    [flat, blocks, translations],
+  );
   function rows(items: NavigationItem[], depth = 0): React.ReactNode {
     return items.map((item) => {
       const { bookmarkId } = item;
@@ -348,6 +377,15 @@ export function NavigationTree({
         dragging && dropTarget === item.id
           ? moveNavigation(tree, dragging, item.id)
           : null;
+      const translated = translatedTitles.get(item.id);
+      const primaryLabel =
+        language !== "en" && translated ? translated : item.label;
+      const secondaryLabel =
+        language === "bilingual" && translated ? item.label : undefined;
+      const tooltip =
+        translated && language !== "en"
+          ? `${translated}\n${item.label}`
+          : item.label;
       return (
         <Collapsible
           key={item.id}
@@ -358,6 +396,7 @@ export function NavigationTree({
             <ContextMenuTrigger
               render={<div />}
               ref={item.id === followTarget ? followRow : undefined}
+              data-depth={Math.min(depth, 3)}
               className={`navigation-row ${selecting ? (checked.has(item.id) ? "multi-selected" : "") : active === item.id ? "selected" : ""} ${dropTarget === item.id ? (moveError ? "drop-invalid" : "drop-valid") : ""}`}
               style={{ paddingLeft: 8 + Math.min(depth, 12) * 14 }}
               tabIndex={0}
@@ -440,7 +479,7 @@ export function NavigationTree({
                 <Button
                   variant="ghost"
                   className="navigation-link"
-                  title={item.label}
+                  title={tooltip}
                   aria-pressed={selecting ? checked.has(item.id) : undefined}
                   onClick={(event) => {
                     if (
@@ -460,7 +499,14 @@ export function NavigationTree({
                   {item.kind === "bookmark" && (
                     <Bookmark className="size-3 shrink-0" aria-label="书签" />
                   )}
-                  <span className="navigation-label">{item.label}</span>
+                  <span className="navigation-label-group">
+                    <span className="navigation-label">{primaryLabel}</span>
+                    {secondaryLabel && (
+                      <span className="navigation-sublabel">
+                        {secondaryLabel}
+                      </span>
+                    )}
+                  </span>
                   {item.location.type === "pdf" && (
                     <small>{item.location.page}</small>
                   )}
@@ -581,6 +627,18 @@ export function NavigationTree({
           role="group"
           aria-label="目录展开与折叠"
         >
+          {onLanguageChange && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="navigation-lang-toggle"
+              aria-label="切换目录语言"
+              title={tocLanguageTip[language]}
+              onClick={() => onLanguageChange(tocLanguageCycle[language])}
+            >
+              {tocLanguageChip[language]}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"

@@ -84,6 +84,7 @@ export function EPUBReadingView({
   processing,
   readingMode,
   onReadingModeChange,
+  onTranslations,
 }: ComponentProps<typeof ReaderView> & {
   readingMode: ReadingMode;
   onReadingModeChange: (mode: ReadingMode) => void;
@@ -91,6 +92,7 @@ export function EPUBReadingView({
   autoCenterHost?: HTMLElement | null;
   processing?: Processing;
   pageNavigation?: ReactNode;
+  onTranslations?: (translations: TranslationBlock[]) => void;
 }) {
   const mode = readingMode === "reflow" ? "parallel" : readingMode;
   const reflow = theme.textReflow === true;
@@ -110,6 +112,9 @@ export function EPUBReadingView({
     active,
     layoutRevision,
   );
+  useEffect(() => {
+    onTranslations?.(translations);
+  }, [onTranslations, translations]);
   const root = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const [sentenceEngine, setSentenceEngine] = useState<ReaderAdapter>();

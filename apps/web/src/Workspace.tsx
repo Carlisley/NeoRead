@@ -63,6 +63,7 @@ import {
   type ReaderAnnotationTarget,
   type SelectionAnchor,
   type TOCItem,
+  type TranslationBlock,
   type SearchResult,
   type ReaderTheme,
   type Processing,
@@ -280,6 +281,12 @@ export function Workspace({
     }
   };
   const [toc, setTOC] = useState<TOCItem[]>([]);
+  const [docTranslations, setDocTranslations] = useState<TranslationBlock[]>(
+    [],
+  );
+  useEffect(() => {
+    setDocTranslations([]);
+  }, [doc.id]);
   const [location, setLocation] = useState<DocumentLocation | undefined>(
     doc.progress?.type === "pdf"
       ? pdfModeLocation(doc.progress, theme.textReflow === true)
@@ -1484,6 +1491,9 @@ export function Workspace({
                   location={location}
                   go={move}
                   visible={active && left && leftTab === "toc"}
+                  translations={docTranslations}
+                  language={theme.tocLanguage ?? "zh"}
+                  onLanguageChange={(tocLanguage) => setTheme({ tocLanguage })}
                 />
               </TabsContent>
               <TabsContent
@@ -1590,6 +1600,7 @@ export function Workspace({
                     setAdapter(engine);
                     setTOC(items);
                   }}
+                  onTranslations={setDocTranslations}
                   events={{
                     zoom: onZoom,
                     location: saveLocation,

@@ -914,9 +914,16 @@ kbd {
 .navigation-collapse-toolbar {
   left: auto;
   right: 12px;
+  gap: 2px;
 }
 .navigation-collapse-toolbar > button {
-  border-radius: 50%;
+  border-radius: 999px;
+}
+.navigation-lang-toggle {
+  min-width: 28px;
+  padding-inline: 6px;
+  font-size: 12px;
+  font-weight: 500;
 }
 @supports (backdrop-filter: blur(12px)) {
   .navigation-selection-toolbar,
@@ -1015,14 +1022,37 @@ kbd {
   flex: 1;
   min-width: 0;
   height: auto;
-  min-height: 28px;
-  padding: 4px 10px 4px 4px;
+  min-height: 32px;
+  padding: 5px 10px 5px 4px;
   gap: 6px;
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.45;
   font-weight: 400;
   white-space: normal;
   text-align: left;
+}
+.navigation-row[data-depth="0"] .navigation-link {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.navigation-row[data-depth="1"] .navigation-link {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--foreground) 84%, var(--muted-foreground));
+}
+.navigation-row[data-depth="2"] .navigation-link,
+.navigation-row[data-depth="3"] .navigation-link {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.navigation-row:is(:hover, .selected) .navigation-link {
+  color: var(--foreground);
+}
+.navigation-label-group {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 .navigation-label {
   flex: 1;
@@ -1031,10 +1061,23 @@ kbd {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.navigation-sublabel {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+  opacity: 0.85;
+}
 .navigation-link small {
   flex-shrink: 0;
-  font-size: 10px;
-  opacity: 0.6;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
   margin-left: auto;
 }
 .navigation-rename {
