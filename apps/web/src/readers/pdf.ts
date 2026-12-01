@@ -174,9 +174,8 @@ export class PDFReaderAdapter implements ReaderAdapter {
       pageColors: pdfObjectColors(this.theme) ?? undefined,
       annotationMode: pdfjs.AnnotationMode.ENABLE,
       removePageBorders: true,
-      // Cap each PDF canvas so large zoom levels cannot allocate dozens of
-      // megapixel textures. PDF.js keeps detail rendering for the visible area.
-      maxCanvasPixels: 4 * 1024 * 1024,
+      // Cap each PDF canvas while preserving sharpness on high-DPI displays.
+      maxCanvasPixels: 12 * 1024 * 1024,
       maxCanvasDim: 4096,
       imagesRightClickMinSize: -1,
     });

@@ -459,6 +459,8 @@ export interface ReaderTheme {
   /** "sans-serif", "serif" or an installed font family name. */
   translationFontFamily?: string;
   linkTranslationAnnotations?: boolean;
+  /** Softly dim non-hovered sentences in the active paragraph during hover. */
+  sentenceSpotlight?: boolean;
   /** The active reading mode uses a reflowed text column. */
   textReflow?: boolean;
   /** Show only reflowed source text in PDF original mode. */
@@ -531,9 +533,10 @@ export const defaultTheme: ReaderTheme = {
   assistantFontScale: 1,
   assistantFontFamily: "sans-serif",
   assistantFontWeight: "normal",
-  translationFontFamily: "serif",
-  translationFontWeight: "bold",
+  translationFontFamily: "sans-serif",
+  translationFontWeight: "normal",
   linkTranslationAnnotations: true,
+  sentenceSpotlight: true,
   textReflow: false,
   sourceReflow: false,
   blockFocus: true,

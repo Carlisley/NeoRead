@@ -523,3 +523,45 @@ it.each([
     expect(retry).toHaveBeenCalledTimes(paused ? 1 : 0);
   },
 );
+
+it("omits inter-sentence trailing space after CJK sentences while preserving Western spacing", async () => {
+  await act(async () =>
+    root.render(
+      <TranslationText
+        block={paragraph}
+        translation={{
+          ...complete,
+          sentences: [
+            { source: "First.", target: "第一句。" },
+            { source: "Second.", target: "第二句。" },
+          ],
+        }}
+        documentId="doc"
+        retry={() => {}}
+      />,
+    ),
+  );
+  const cjk = host.querySelectorAll(".translation-sentence");
+  expect(cjk[0]?.getAttribute("data-space")).toBeNull();
+  expect(cjk[1]?.getAttribute("data-space")).toBeNull();
+
+  await act(async () =>
+    root.render(
+      <TranslationText
+        block={paragraph}
+        translation={{
+          ...complete,
+          sentences: [
+            { source: "First.", target: "First sentence." },
+            { source: "Second.", target: "Second sentence." },
+          ],
+        }}
+        documentId="doc"
+        retry={() => {}}
+      />,
+    ),
+  );
+  const western = host.querySelectorAll(".translation-sentence");
+  expect(western[0]?.getAttribute("data-space")).toBe("true");
+  expect(western[1]?.getAttribute("data-space")).toBeNull();
+});

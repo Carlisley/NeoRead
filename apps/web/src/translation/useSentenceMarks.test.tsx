@@ -70,6 +70,7 @@ function App({
   epub = false,
   reflow = false,
   pdfSurface = false,
+  spotlight = false,
   annotations = [],
   translations = [t],
   searchQuery = "",
@@ -80,6 +81,7 @@ function App({
   /** Reflowed PDF text: source and translation share one paragraph. */
   reflow?: boolean;
   pdfSurface?: boolean;
+  spotlight?: boolean;
   annotations?: Annotation[];
   translations?: TranslationBlock[];
   searchQuery?: string;
@@ -97,20 +99,34 @@ function App({
     events,
     searchQuery,
     searchResults,
+    spotlight,
   );
-  if (reflow)
+  if (reflow) {
+    const sentences = translations[0]?.sentences ?? [
+      { source: "Original sentence.", target: "" },
+    ];
     return (
       <div ref={ref} className={pdfSurface ? "pdf-reading" : undefined}>
         <section data-reflow-block="p1-b1">
           <div data-reflow-source="p1-b1">
-            <span data-source-sentence="0">Original sentence.</span>
+            {sentences.map((s, i) => (
+              <span key={i} className="reflow-sentence" data-source-sentence={i}>
+                {s.source}
+              </span>
+            ))}
           </div>
           <div data-translation-block="p1-b1">
-            {translations.length > 0 && <div data-sentence="0">翻译句子。</div>}
+            {translations.length > 0 &&
+              sentences.map((s, i) => (
+                <div key={i} className="translation-sentence" data-sentence={i}>
+                  {s.target}
+                </div>
+              ))}
           </div>
         </section>
       </div>
     );
+  }
   return (
     <div ref={ref} className={pdfSurface ? "pdf-reading" : "epub-reading"}>
       {epub ? (
@@ -804,4 +820,37 @@ it("draws saved PDF source marks on reflowed text instead of the text layer", as
   expect(events.annotationHover).toHaveBeenLastCalledWith(
     expect.objectContaining({ ids: ["source"] }),
   );
+});
+
+it("applies sentence spotlight on multi-sentence paragraphs and clears on Alt", async () => {
+  const multi: TranslationBlock = {
+    blockId: "p1-b1",
+    sourceHash: "",
+    status: "complete",
+    sentences: [
+      { source: "First sentence.", target: "第一句。" },
+      { source: "Second sentence.", target: "第二句。" },
+    ],
+  };
+  await act(async () =>
+    root.render(<App reflow spotlight translations={[multi]} />),
+  );
+  await pointer('[data-source-sentence="1"]', "pointermove", 10);
+  const section = host.querySelector<HTMLElement>('[data-reflow-block="p1-b1"]')!;
+  expect(section.getAttribute("data-spotlight")).toBe("true");
+  expect(
+    section.querySelector('[data-source-sentence="1"]')?.getAttribute("data-spotlight-hit"),
+  ).toBe("true");
+  expect(
+    section.querySelector('[data-sentence="1"]')?.getAttribute("data-spotlight-hit"),
+  ).toBe("true");
+  expect(
+    section.querySelector('[data-source-sentence="0"]')?.getAttribute("data-spotlight-hit"),
+  ).toBeNull();
+
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+  });
+  expect(section.hasAttribute("data-spotlight")).toBe(false);
+  expect(section.querySelector("[data-spotlight-hit]")).toBeNull();
 });

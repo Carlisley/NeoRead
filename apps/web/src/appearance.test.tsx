@@ -9,7 +9,9 @@ import {
   applyDocumentTheme,
   chooseAppearance,
   resolveTheme,
+  sourceFont,
   stepTranslationSize,
+  translationFont,
   useResolvedTheme,
 } from "./appearance";
 let root: Root | undefined;
@@ -180,4 +182,14 @@ it("follows live system changes and unsubscribes on unmount", () => {
   act(() => root!.unmount());
   root = undefined;
   expect(listeners.size).toBe(0);
+});
+
+it("prefers Western serif for reflowed source and regular sans-serif by default for translations", () => {
+  expect(defaultTheme.translationFontFamily).toBe("sans-serif");
+  expect(defaultTheme.translationFontWeight).toBe("normal");
+  expect(defaultTheme.sentenceSpotlight).toBe(true);
+  expect(sourceFont("serif")).toMatch(/^Georgia,/);
+  expect(sourceFont("sans-serif")).toContain('"Microsoft YaHei UI"');
+  expect(translationFont("sans-serif")).toBe("inherit");
+  expect(translationFont("serif")).toMatch(/^Georgia,/);
 });

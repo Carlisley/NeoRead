@@ -18,7 +18,7 @@ import {
 import { useTranslations } from "./useTranslations";
 import { pdfSelectionTranslation } from "./selection-match";
 import { createPortal } from "react-dom";
-import { Crosshair } from "lucide-react";
+import { Crosshair, Rows3 } from "lucide-react";
 import type {
   Annotation,
   Document as ReaderDocument,
@@ -304,7 +304,22 @@ export function PDFReadingView({
     events,
     searchQuery,
     searchResults,
+    theme.sentenceSpotlight !== false,
   );
+  const [interleavedBlocks, setInterleavedBlocks] = useState<Set<string>>(
+    () => new Set(),
+  );
+  useEffect(() => {
+    setInterleavedBlocks(new Set());
+  }, [doc.id, reflow]);
+  const toggleInterleaved = useCallback((blockId: string) => {
+    setInterleavedBlocks((prev) => {
+      const next = new Set(prev);
+      if (next.has(blockId)) next.delete(blockId);
+      else next.add(blockId);
+      return next;
+    });
+  }, []);
   const byId = useMemo(
     () => new Map(translations.map((t) => [t.blockId, t])),
     [translations],
@@ -1464,7 +1479,12 @@ export function PDFReadingView({
               onWheelCapture={() => input("translation")}
               onPointerDownCapture={(event) => {
                 // The paragraph toolbar handles its own presses.
-                if ((event.target as Element).closest(".block-actions")) return;
+                if (
+                  (event.target as Element).closest(
+                    ".block-actions, [data-interleave-toggle]",
+                  )
+                )
+                  return;
                 const section = (event.target as Element).closest<HTMLElement>(
                   blockSelector,
                 );
@@ -1552,6 +1572,10 @@ export function PDFReadingView({
                   renderImage={blockImages?.url}
                   imageTheme={imageKey}
                   paused={paused}
+                  interleaved={
+                    reflow && !sourceOnly && interleavedBlocks.has(block.id)
+                  }
+                  onToggleInterleaved={toggleInterleaved}
                   events={rowEvents}
                 />
               ))}
@@ -1635,6 +1659,8 @@ const PDFTranslationRow = memo(function PDFTranslationRow({
   renderImage,
   imageTheme,
   paused,
+  interleaved = false,
+  onToggleInterleaved,
   events,
 }: {
   block: PDFBlock;
@@ -1649,6 +1675,8 @@ const PDFTranslationRow = memo(function PDFTranslationRow({
   renderImage: ComponentProps<typeof TranslationText>["renderImage"];
   imageTheme: string;
   paused: boolean;
+  interleaved?: boolean;
+  onToggleInterleaved?: (blockId: string) => void;
   events: PDFRowEvents;
 }) {
   const retry = useCallback(() => events.retry(block.id), [events, block.id]);
@@ -1673,13 +1701,19 @@ const PDFTranslationRow = memo(function PDFTranslationRow({
       aria-label="此段有已保存的标注"
     />
   );
-  if (reflow)
+  if (reflow) {
+    const canInterleave =
+      showTranslation &&
+      !showsOriginal(block) &&
+      translation?.status === "complete" &&
+      translation.sentences.length >= 2;
     return (
       <section
         data-reflow-block={block.id}
         data-block-kind={block.image ? "image" : "text"}
         data-label={block.label}
         data-search-hit={searchHit || undefined}
+        data-interleaved={canInterleave && interleaved ? "true" : undefined}
         className={annotated ? "translation-annotated" : ""}
       >
         <div className="translation-body">
@@ -1703,9 +1737,28 @@ const PDFTranslationRow = memo(function PDFTranslationRow({
             />
           )}
         </div>
+        {canInterleave && onToggleInterleaved && (
+          <button
+            type="button"
+            className="translation-interleave-toggle"
+            data-interleave-toggle=""
+            aria-pressed={interleaved}
+            aria-label={interleaved ? "收起为整段对照" : "单段逐句展开"}
+            title={interleaved ? "收起为整段对照" : "单段逐句展开"}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleInterleaved(block.id);
+            }}
+          >
+            <Rows3 />
+            <span>{interleaved ? "收起整段" : "逐句展开"}</span>
+          </button>
+        )}
         {indicator}
       </section>
     );
+  }
   return (
     <section
       data-translation-block={block.id}

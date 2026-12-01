@@ -9,9 +9,10 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
-import { reflowSourceParts } from "./reflow";
+import { needsSpace, reflowSourceParts } from "./reflow";
 import {
   citationHref,
   readingLinkGroups,
@@ -197,6 +198,7 @@ export function ReflowSource({
             className="reflow-sentence"
             data-source-sentence={i}
             data-anchor={display ? part : undefined}
+            style={{ "--sentence-index": i } as CSSProperties}
           >
             {sourceText(display ?? part, block.id, onCitation)}
           </span>
@@ -354,20 +356,29 @@ function TranslationContent({
             className="translation-sentences"
             data-translation-block={markTranslation ? block.id : undefined}
           >
-            {translation.sentences.map((sentence, i) => (
-              <div
-                key={i}
-                className="translation-sentence"
-                data-sentence={i}
-                data-linked={linked.includes(i) || undefined}
-              >
-                <MessageMarkdown
-                  content={sentence.target}
-                  blockId={block.id}
-                  onCitation={onCitation}
-                />
-              </div>
-            ))}
+            {translation.sentences.map((sentence, i) => {
+              const next = translation.sentences[i + 1]?.target;
+              return (
+                <div
+                  key={i}
+                  className="translation-sentence"
+                  data-sentence={i}
+                  data-linked={linked.includes(i) || undefined}
+                  data-space={
+                    next && needsSpace(sentence.target, next)
+                      ? "true"
+                      : undefined
+                  }
+                  style={{ "--sentence-index": i } as CSSProperties}
+                >
+                  <MessageMarkdown
+                    content={sentence.target}
+                    blockId={block.id}
+                    onCitation={onCitation}
+                  />
+                </div>
+              );
+            })}
           </div>
           {preservedFailure}
           <Button

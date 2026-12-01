@@ -1175,6 +1175,21 @@ export function Settings({
                 />
               </div>
               <div className="flex items-center justify-between gap-4 text-sm">
+                <span>
+                  句级聚光灯聚焦
+                  <span className="block text-xs text-muted-foreground">
+                    悬停对照时轻度淡化同段其余句子，减少长段干扰
+                  </span>
+                </span>
+                <Switch
+                  aria-label="句级聚光灯聚焦"
+                  checked={theme.sentenceSpotlight !== false}
+                  onCheckedChange={(checked) =>
+                    setTheme({ sentenceSpotlight: !!checked })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between gap-4 text-sm">
                 <span>原文重排显示</span>
                 <Switch
                   aria-label="原文重排显示"

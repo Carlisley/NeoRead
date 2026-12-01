@@ -154,11 +154,11 @@
   display: inline;
   margin: 0;
 }
-.translation-sentence::after {
+.translation-sentence[data-space="true"]::after {
   content: " ";
 }
 .translation-sentence[data-linked] {
-  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  background: var(--sentence-hover-bg, color-mix(in srgb, var(--primary) 13%, transparent));
   border-radius: 3px;
 }
 .translation-document ::highlight(neoread-translation-selection) {
@@ -361,11 +361,12 @@
 
 .epub-reading,
 .pdf-reading {
-  --sentence-hover-background: var(--primary-10);
+  --sentence-hover-background: var(--sentence-hover-bg, var(--primary-10));
 }
 
 .neoread-sentence-hover-mark {
-  background: var(--primary-10);
+  background: var(--sentence-hover-bg, var(--primary-10));
+  border-radius: 3px;
 }
 
 .neoread-block-focus[data-fading] {
@@ -463,11 +464,185 @@
   position: relative;
   padding-top: 32px;
 }
+.pdf-reading[data-reflow] .translation-document > section {
+  max-width: min(740px, 100%);
+  margin-inline: auto;
+}
+.pdf-reading[data-reflow][data-reading-mode="parallel"]
+  .translation-document
+  > section {
+  margin-bottom: 1.75em;
+}
 .reflow-source {
   font-family: var(--reflow-source-font, inherit);
   font-size: var(--reflow-source-size, 1em);
   font-weight: var(--reflow-source-weight, inherit);
+  letter-spacing: 0.004em;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block]:not([data-label="doc_title"]):not(
+    [data-label="paragraph_title"]
+  )
+  .reflow-source {
+  text-align: justify;
+  hyphens: auto;
 }
 .pdf-reading[data-reflow][data-reading-mode="parallel"] .reflow-source {
-  margin-bottom: 0.35em;
+  margin-bottom: 0.6em;
+}
+.pdf-reading[data-reflow][data-reading-mode="parallel"]
+  section[data-reflow-block]:not([data-label="doc_title"]):not(
+    [data-label="paragraph_title"]
+  ):not([data-interleaved])
+  .translation-complete {
+  padding: 2px 0 2px 13px;
+  border-left: 2.5px solid var(--reflow-translation-border);
+  color: var(--reflow-translation-color);
+  letter-spacing: 0.015em;
+  transition: border-color 160ms ease;
+}
+.pdf-reading[data-reflow][data-reading-mode="parallel"]
+  section[data-reflow-block][data-spotlight="true"]:not([data-interleaved])
+  .translation-complete {
+  border-left-color: var(--reflow-translation-border-active);
+}
+
+/* Gentle sentence spotlight: slightly soften non-active sentences in the active paragraph. */
+.translation-sentence,
+.reflow-sentence {
+  transition:
+    opacity 160ms ease,
+    color 160ms ease;
+}
+section[data-spotlight="true"] .translation-sentence,
+section[data-spotlight="true"] .reflow-sentence {
+  opacity: var(--spotlight-dim-opacity, 0.56);
+}
+section[data-spotlight="true"] .translation-sentence[data-spotlight-hit="true"],
+section[data-spotlight="true"] .reflow-sentence[data-spotlight-hit="true"] {
+  opacity: 1;
+  color: var(--spotlight-active-color, inherit);
+}
+:root[data-reduced-motion="true"] {
+  .translation-sentence,
+  .reflow-sentence {
+    transition: none;
+  }
+}
+
+/* Single-paragraph interleaved expand: keep one DOM source/translation block while visually pairing sentences. */
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  .translation-body {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px 8px 14px;
+  border-left: 2.5px solid var(--reflow-translation-border-active);
+  background: var(--reflow-group-bg);
+  border-radius: 0 8px 8px 0;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  :is(.reflow-source, .translation-complete, .translation-sentences) {
+  display: contents;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  .reflow-sentence {
+  display: block;
+  order: calc(var(--sentence-index, 0) * 2);
+  margin-top: 0.55em;
+  text-align: left;
+  font-family: var(--reflow-source-font, inherit);
+  font-size: var(--reflow-source-size, 1em);
+  font-weight: var(--reflow-source-weight, inherit);
+  line-height: 1.65;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  .reflow-sentence[data-source-sentence="0"] {
+  margin-top: 0;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  .translation-sentence {
+  display: block;
+  order: calc(var(--sentence-index, 0) * 2 + 1);
+  margin-top: 0.16em;
+  font-size: 0.94em;
+  line-height: 1.72;
+  color: var(--reflow-translation-color);
+  letter-spacing: 0.015em;
+}
+.pdf-reading[data-reflow]
+  section[data-reflow-block][data-interleaved="true"]
+  .translation-retranslate {
+  order: 9999;
+  align-self: flex-end;
+  margin-top: 4px;
+}
+
+.translation-interleave-toggle {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 4px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--popover) 78%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.translation-interleave-toggle svg {
+  width: 12px;
+  height: 12px;
+}
+.translation-interleave-toggle::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 6px;
+}
+section[data-reflow-block]:hover .translation-interleave-toggle,
+section[data-reflow-block]:focus-within .translation-interleave-toggle,
+.translation-interleave-toggle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+section[data-reflow-block][data-interleaved="true"]
+  .translation-interleave-toggle {
+  opacity: 0.88;
+  pointer-events: auto;
+  color: var(--foreground);
+  border-color: var(--reflow-translation-border-active);
+  background: color-mix(in srgb, var(--popover) 90%, transparent);
+}
+.translation-interleave-toggle:hover {
+  color: var(--foreground);
+  background: var(--popover);
+}
+@media (hover: none) {
+  .translation-interleave-toggle {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
 }

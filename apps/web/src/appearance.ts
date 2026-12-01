@@ -149,11 +149,15 @@ export function stepReadingTextSize(size: number, by: -1 | 1) {
 export const stepTranslationSize = stepReadingTextSize;
 
 const serifStack =
-  '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", ui-serif, serif';
+  'Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "STZhongsong", "LXGW WenKai", "FangSong", ui-serif, serif';
+const sourceSerifStack =
+  'Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", ui-serif, serif';
+const sourceSansStack =
+  '"Segoe UI", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 
 /** CSS font-family for translated text; installed fonts fall back to sans. */
 export function translationFont(
-  family = defaultTheme.translationFontFamily ?? "serif",
+  family = defaultTheme.translationFontFamily ?? "sans-serif",
 ) {
   if (family === "sans-serif") return "inherit";
   if (family === "serif") return serifStack;
@@ -171,12 +175,14 @@ export const epubFontSize = (percent: number) =>
 
 /** CSS font-family for reflowable source text. */
 export const sourceFont = (family = defaultTheme.fontFamily) =>
-  family === "serif" || family === "sans-serif"
-    ? family
-    : `"${family.replace(/["\\]/g, "")}", serif`;
+  family === "serif"
+    ? sourceSerifStack
+    : family === "sans-serif"
+      ? sourceSansStack
+      : `"${family.replace(/["\\]/g, "")}", ${sourceSerifStack}`;
 
 export const translationFontLabel = (
-  family = defaultTheme.translationFontFamily ?? "serif",
+  family = defaultTheme.translationFontFamily ?? "sans-serif",
 ) =>
   family === "sans-serif"
     ? "黑体 / 无衬线"

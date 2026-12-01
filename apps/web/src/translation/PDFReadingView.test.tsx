@@ -2551,3 +2551,24 @@ it("lets an explicit jump supersede the queued source viewport restore", async (
     vi.useRealTimers();
   }
 });
+
+it("lets a multi-sentence reflow paragraph toggle single-paragraph interleaved mode without splitting DOM blocks", async () => {
+  await renderReflowView(defaultTheme);
+  const section = host.querySelector<HTMLElement>('[data-reflow-block="p1-b1"]')!;
+  const toggle = section.querySelector<HTMLButtonElement>("[data-interleave-toggle]")!;
+  expect(toggle).toBeTruthy();
+  expect(section.hasAttribute("data-interleaved")).toBe(false);
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+  await act(async () => toggle.click());
+  expect(section.getAttribute("data-interleaved")).toBe("true");
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  // DOM invariants stay intact for selection and saved annotations.
+  expect(section.querySelectorAll("[data-reflow-source]")).toHaveLength(1);
+  expect(section.querySelectorAll("[data-translation-block]")).toHaveLength(1);
+  expect(section.querySelectorAll(".reflow-sentence")).toHaveLength(2);
+  expect(section.querySelectorAll(".translation-sentence")).toHaveLength(2);
+
+  await act(async () => toggle.click());
+  expect(section.hasAttribute("data-interleaved")).toBe(false);
+});

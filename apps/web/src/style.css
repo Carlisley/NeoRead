@@ -29,6 +29,13 @@
   --input: oklch(0.9 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.6rem;
+  --sentence-hover-bg: rgba(37, 99, 235, 0.09);
+  --reflow-translation-color: #3f4048;
+  --reflow-translation-border: #d8dae2;
+  --reflow-translation-border-active: rgba(37, 99, 235, 0.42);
+  --reflow-group-bg: rgba(37, 99, 235, 0.025);
+  --spotlight-dim-opacity: 0.56;
+  --spotlight-active-color: inherit;
 }
 /* Graphite: a warm charcoal paper. Shell #211e21, surface #2f2c2f,
    wear #777477. */
@@ -53,6 +60,13 @@
   --input: #4d494d;
   --ring: #777477;
   --destructive: #f87171;
+  --sentence-hover-bg: rgba(130, 175, 255, 0.14);
+  --reflow-translation-color: #bcb6b0;
+  --reflow-translation-border: #4f4a52;
+  --reflow-translation-border-active: rgba(130, 175, 255, 0.48);
+  --reflow-group-bg: rgba(130, 175, 255, 0.045);
+  --spotlight-dim-opacity: 0.6;
+  --spotlight-active-color: #f3efe9;
 }
 /* Pure black keeps the neutral dark palette, without paper texture. */
 .dark[data-dark-contrast="high"] {
@@ -74,6 +88,13 @@
   --border: oklch(0.29 0 0);
   --input: oklch(0.34 0 0);
   --ring: oklch(0.55 0 0);
+  --sentence-hover-bg: rgba(130, 175, 255, 0.17);
+  --reflow-translation-color: #c5c5ca;
+  --reflow-translation-border: #3d3d42;
+  --reflow-translation-border-active: rgba(130, 175, 255, 0.52);
+  --reflow-group-bg: rgba(130, 175, 255, 0.055);
+  --spotlight-dim-opacity: 0.62;
+  --spotlight-active-color: #ffffff;
 }
 /* Distressed paper: fine grain, fibres and soft mottling on the shell, in one
    tile of procedural noise below the app's opaque panels. */
@@ -137,6 +158,13 @@
   --border: #e2e1db;
   --input: #e2e1db;
   --ring: color-mix(in srgb, #c2643e 90%, transparent);
+  --sentence-hover-bg: rgba(194, 100, 62, 0.11);
+  --reflow-translation-color: #4d463e;
+  --reflow-translation-border: #d6cec0;
+  --reflow-translation-border-active: rgba(194, 100, 62, 0.45);
+  --reflow-group-bg: rgba(194, 100, 62, 0.032);
+  --spotlight-dim-opacity: 0.56;
+  --spotlight-active-color: inherit;
 }
 :root[data-theme="sepia"] .app {
   background: #eeede7;
@@ -181,11 +209,15 @@
   body {
     margin: 0;
     font-family:
+      "Segoe UI",
       Inter,
       -apple-system,
       BlinkMacSystemFont,
-      "Segoe UI",
       "PingFang SC",
+      "Microsoft YaHei UI",
+      "Microsoft YaHei",
+      "Noto Sans CJK SC",
+      "Noto Sans SC",
       sans-serif;
     color: var(--foreground);
     background: var(--background);

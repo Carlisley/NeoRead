@@ -60,6 +60,7 @@ export function useSentenceMarks(
   events: ReaderEvents,
   searchQuery = "",
   searchResults: SearchResult[] = [],
+  spotlight = false,
 ) {
   const prefix = `neoread-sentences-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const latest = useRef({
@@ -143,7 +144,47 @@ export function useSentenceMarks(
     // Marks in the active sentence and its hover, so moving within the
     // sentence can switch between the note card and the sentence highlight.
     let activeMarked: Annotation[] = [];
-    let activeHover: { key: string; ranges: Range[] } | undefined;
+    let activeHover:
+      | { key: string; blockId: string; index: number; ranges: Range[] }
+      | undefined;
+    let spotlightSection: HTMLElement | undefined;
+    let spotlightHits: HTMLElement[] = [];
+    let spotlightKey = "";
+    const clearSpotlight = () => {
+      if (!spotlightKey && !spotlightSection) return;
+      spotlightSection?.removeAttribute("data-spotlight");
+      for (const el of spotlightHits) el.removeAttribute("data-spotlight-hit");
+      spotlightSection = undefined;
+      spotlightHits = [];
+      spotlightKey = "";
+    };
+    const applySpotlight = (blockId: string, index: number) => {
+      if (!spotlight || index < 0) {
+        clearSpotlight();
+        return;
+      }
+      const nextKey = `${blockId}:${index}`;
+      if (nextKey === spotlightKey && spotlightSection?.isConnected) return;
+      clearSpotlight();
+      const selector = `section[data-reflow-block=${JSON.stringify(blockId)}], section[data-translation-block=${JSON.stringify(blockId)}]`;
+      const section = host.querySelector<HTMLElement>(selector);
+      if (!section) return;
+      const multiSentence =
+        section.querySelectorAll(".reflow-sentence").length >= 2 ||
+        section.querySelectorAll(".translation-sentence").length >= 2;
+      if (!multiSentence) return;
+      const hits = Array.from(
+        section.querySelectorAll<HTMLElement>(
+          `[data-source-sentence="${index}"], [data-sentence="${index}"]`,
+        ),
+      );
+      if (!hits.length) return;
+      section.setAttribute("data-spotlight", "true");
+      for (const el of hits) el.setAttribute("data-spotlight-hit", "true");
+      spotlightSection = section;
+      spotlightHits = hits;
+      spotlightKey = nextKey;
+    };
     const cancelEnter = () => {
       clearTimeout(enterTimer);
       enterTimer = undefined;
@@ -162,6 +203,7 @@ export function useSentenceMarks(
         activeMarked = [];
         activeHover = undefined;
         hover.clear();
+        clearSpotlight();
       }, 500);
     };
     const clearHover = () => {
@@ -182,6 +224,7 @@ export function useSentenceMarks(
       activeHover = undefined;
       if (hover instanceof PDFSentenceHover) hover.clear(true);
       else hover.clear();
+      clearSpotlight();
     };
     const targetCache = new Map<string, Range[]>();
     const targetRanges = (blockId: string, index: number) => {
@@ -474,7 +517,12 @@ export function useSentenceMarks(
           ...direct.annotations,
         ]),
       ];
-      activeHover = { key: `${t.blockId}:${index}:${fromTranslation}`, ranges };
+      activeHover = {
+        key: `${t.blockId}:${index}:${fromTranslation}`,
+        blockId: t.blockId,
+        index,
+        ranges,
+      };
       applyPoint(point.x, point.y);
     };
     // Only the marked text opens the note; the rest of the sentence hovers.
@@ -483,11 +531,20 @@ export function useSentenceMarks(
         ? annotationsAtPoint(host, activeMarked, allMarks(), x, y, rectsOf)
         : { annotations: [], rects: [] };
       report(hit.annotations, hit.rects, x);
-      if (hit.annotations.length) hover.clear();
-      else if (activeHover) hover.show(activeHover.key, activeHover.ranges);
+      if (hit.annotations.length) {
+        hover.clear();
+        clearSpotlight();
+      } else if (activeHover) {
+        hover.show(activeHover.key, activeHover.ranges);
+        applySpotlight(activeHover.blockId, activeHover.index);
+      }
     };
     const move = (event: PointerEvent) => {
-      if (event.buttons || window.getSelection()?.toString().trim()) {
+      if (
+        event.buttons ||
+        event.altKey ||
+        window.getSelection()?.toString().trim()
+      ) {
         interruptHover();
         return;
       }
@@ -567,6 +624,7 @@ export function useSentenceMarks(
       // text-layer replacement/content changes invalidate sentence ranges.
       if (
         records.some((record) => {
+          if (record.type === "attributes") return true;
           const element =
             record.target instanceof Element
               ? record.target
@@ -583,6 +641,8 @@ export function useSentenceMarks(
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ["data-interleaved"],
     });
     const resize = new ResizeObserver(schedule);
     resize.observe(host);
@@ -608,11 +668,15 @@ export function useSentenceMarks(
       );
       return { rect: visible, scale: factor > 0 ? factor / (96 / 72) : 1 };
     });
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Alt") interruptHover();
+    };
     paint();
     host.addEventListener("pointermove", move);
     host.addEventListener("pointerleave", clearHover);
     host.addEventListener("pointerdown", down, true);
     host.addEventListener("click", click, true);
+    window.addEventListener("keydown", keydown, true);
     // Invalidate pointer geometry and pending dwell on any reader scroll.
     window.addEventListener("scroll", interruptHover, {
       capture: true,
@@ -628,17 +692,19 @@ export function useSentenceMarks(
       host.removeEventListener("pointerleave", clearHover);
       host.removeEventListener("pointerdown", down, true);
       host.removeEventListener("click", click, true);
+      window.removeEventListener("keydown", keydown, true);
       window.removeEventListener("scroll", interruptHover, true);
       repaint.current = undefined;
       removeNoteAnchors();
       latest.current.events.annotationHover?.(null);
+      clearSpotlight();
       hover.destroy();
       names.forEach((name) => registry.delete(name));
       registry.delete(searchName);
       clearFormulaMarks(host, prefix);
       style.remove();
     };
-  }, [root, engine, linked, mode, prefix]);
+  }, [root, engine, linked, mode, prefix, spotlight]);
   useEffect(() => {
     repaint.current?.();
   }, [blocks, translations, annotations, searchQuery, searchResults]);

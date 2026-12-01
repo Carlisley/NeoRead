@@ -265,6 +265,9 @@ export function EPUBReadingView({
     theme.linkTranslationAnnotations !== false,
     mode,
     events,
+    "",
+    [],
+    theme.sentenceSpotlight !== false,
   );
   // Each translated paragraph gets a node inside (or, for runs of a mixed
   // container, right after) its source block. Chapter reloads replace the
