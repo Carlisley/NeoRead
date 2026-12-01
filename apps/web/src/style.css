@@ -214,10 +214,10 @@
       -apple-system,
       BlinkMacSystemFont,
       "PingFang SC",
-      "Microsoft YaHei UI",
       "Microsoft YaHei",
-      "Noto Sans CJK SC",
       "Noto Sans SC",
+      "Noto Sans CJK SC",
+      "Microsoft YaHei UI",
       sans-serif;
     color: var(--foreground);
     background: var(--background);

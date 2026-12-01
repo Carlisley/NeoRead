@@ -149,11 +149,11 @@ export function stepReadingTextSize(size: number, by: -1 | 1) {
 export const stepTranslationSize = stepReadingTextSize;
 
 const serifStack =
-  'Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "STZhongsong", "LXGW WenKai", "FangSong", ui-serif, serif';
+  'Georgia, "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "STZhongsong", "LXGW WenKai", "FangSong", ui-serif, serif';
 const sourceSerifStack =
-  'Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", ui-serif, serif';
+  'Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", ui-serif, serif';
 const sourceSansStack =
-  '"Segoe UI", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  '"Segoe UI", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Microsoft YaHei UI", sans-serif';
 
 /** CSS font-family for translated text; installed fonts fall back to sans. */
 export function translationFont(
