@@ -352,3 +352,41 @@ it("finds a text-layer quote across paragraphs by its ends, then word by word", 
   expect(marked("dk th")).toBe("");
   host.remove();
 });
+
+it("recovers inline math in reflowed source from target when the model only restored KaTeX in target", () => {
+  const src =
+    "Aligning the positions to steps in computation time, they generate a sequence of hidden states h t , as a function of the previous hidden state h t − 1 and the input for position t .";
+  const parts = reflowSourceParts(src, {
+    blockId: "b1",
+    sourceHash: "h",
+    status: "complete",
+    sentences: [
+      {
+        source: src,
+        target:
+          "它们将位置与计算时间的步骤对齐，生成一系列隐状态 $h_t$，其为前一隐状态 $h_{t-1}$ 和位置 $t$ 的输入的函数。",
+      },
+    ],
+  });
+  expect(parts).toEqual([
+    {
+      text: src,
+      display:
+        "Aligning the positions to steps in computation time, they generate a sequence of hidden states $h_t$, as a function of the previous hidden state $h_{t-1}$ and the input for position $t$.",
+    },
+  ]);
+
+  // Adjacent-letter subscripts require whitespace so "$a_t$" never matches the word "at".
+  const safe = reflowSourceParts("We look at the action a t in time.", {
+    blockId: "b2",
+    sourceHash: "h2",
+    status: "complete",
+    sentences: [
+      {
+        source: "We look at the action a t in time.",
+        target: "我们在时刻查看动作 $a_t$。",
+      },
+    ],
+  });
+  expect(safe[0]?.display).toBe("We look at the action $a_t$ in time.");
+});

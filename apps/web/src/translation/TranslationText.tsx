@@ -152,7 +152,11 @@ function sourceText(
     );
   return readingLinkGroups(text).map(({ superscript, tokens }, i) => {
     const content = tokens.map((token, k) =>
-      onCitation && token.label ? (
+      token.glue ? (
+        <span key={k} className="citation-glue">
+          {token.text}
+        </span>
+      ) : onCitation && token.label ? (
         <a
           key={k}
           href={citationHref(blockId, token.label)}

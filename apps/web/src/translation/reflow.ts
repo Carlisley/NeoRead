@@ -55,6 +55,89 @@ const repairChars = (text: string) =>
  * close to the extracted text. Otherwise the extracted text is split exactly
  * as sentence hover splits untranslated source text.
  */
+const targetInlineMath = /(?<!\\)\$([^$\n]+?)(?<!\\)\$/g;
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * When the translation model restored inline math ($h_t$, $h_{t-1}$, $t$) only
+ * in the target sentence and left the source sentence as flat PDF text
+ * ("h t", "h t − 1", "t"), recover those unambiguous expressions for display
+ * while keeping the extracted anchor text intact.
+ */
+export function repairSourceMathFromTarget(
+  source: string,
+  target: string,
+): string | undefined {
+  if (!source || !target || katex.test(source) || !katex.test(target)) return;
+  const candidates: { raw: string; expr: string; pattern: RegExp; weight: number }[] = [];
+  const seen = new Set<string>();
+  for (const match of target.matchAll(targetInlineMath)) {
+    const expr = match[1].trim();
+    if (!expr || seen.has(expr)) continue;
+    seen.add(expr);
+    // Reject commands or multi-word prose inside $.
+    if (/\\/.test(expr) || /\s{2,}/.test(expr)) continue;
+    const raw = `$${expr}$`;
+    // Scripted algebra like h_t, h_{t-1}, d_k, x_i^2, W^Q.
+    if (/[_^]/.test(expr)) {
+      const stripped = expr.replace(/[_^{}\s]/g, "");
+      if (stripped.length < 2 || !/^[A-Za-z0-9+\-−*/=<>(),.'′]+$/.test(stripped))
+        continue;
+      const chars = Array.from(stripped);
+      let body = "";
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const part = ch === "-" || ch === "−" ? "[−\\-]" : escapeRegex(ch);
+        if (i > 0) {
+          // Require whitespace between adjacent letters so "$a_t$" never matches "at".
+          const bothLetters =
+            /[A-Za-z]/.test(chars[i - 1]) && /[A-Za-z]/.test(ch);
+          body += bothLetters ? "\\s+" : "\\s*";
+        }
+        body += part;
+      }
+      const pattern = new RegExp(
+        `(?<![A-Za-z0-9])${body}(?![A-Za-z0-9])`,
+        "g",
+      );
+      candidates.push({ raw, expr, pattern, weight: stripped.length * 10 });
+      continue;
+    }
+    // Single-letter math variable like $t$, $n$, $k$ (never English words a/I).
+    if (/^[A-Za-z]$/.test(expr) && expr !== "a" && expr !== "A" && expr !== "I") {
+      const pattern = new RegExp(
+        `(?<=\\s|\\(|\\[)${escapeRegex(expr)}(?=\\s*[.,;:!?\\)\\]]|\\s|$)`,
+        "g",
+      );
+      candidates.push({ raw, expr, pattern, weight: 1 });
+    }
+  }
+  if (!candidates.length) return;
+  candidates.sort((a, b) => b.weight - a.weight);
+
+  // Track already-replaced intervals by working on plain-text segments outside $...$.
+  let changed = false;
+  let result = source;
+  for (const { raw, pattern } of candidates) {
+    const segments = result.split(/(\$[^$]+\$)/g);
+    let updated = false;
+    for (let i = 0; i < segments.length; i += 2) {
+      const next = segments[i].replace(pattern, () => {
+        updated = true;
+        return raw;
+      });
+      segments[i] = next;
+    }
+    if (updated) {
+      changed = true;
+      result = segments.join("");
+    }
+  }
+  if (!changed) return;
+  // Remove stray PDF-extracted space right before punctuation after inline math (e.g. "$h_t$ ," -> "$h_t$,").
+  return result.replace(/(\$[^$]+\$)\s+([.,;:!?])/g, "$1$2");
+}
+
 export function reflowSourceParts(
   text: string,
   translation?: TranslationBlock,
@@ -69,8 +152,11 @@ export function reflowSourceParts(
   return parts.map((part, i) => {
     const next = parts[i + 1] ?? "";
     const space = next && needsSpace(part, next) ? " " : "";
-    return showsRepair(sentences[i])
-      ? { text: part + space, display: sentences[i].source + space }
+    if (showsRepair(sentences[i]))
+      return { text: part + space, display: sentences[i].source + space };
+    const mathDisplay = repairSourceMathFromTarget(part, sentences[i].target);
+    return mathDisplay
+      ? { text: part + space, display: mathDisplay + space }
       : { text: part + space };
   });
 }

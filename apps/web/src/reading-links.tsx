@@ -76,7 +76,18 @@ function citationParts(value: string, blockId: string | null) {
   let start = 0;
   for (const match of value.matchAll(citationPattern)) {
     if (isCodeIndex(value, match.index)) continue;
-    parts.push(text(value.slice(start, match.index)), {
+    const before = value.slice(start, match.index);
+    const glue = /[ \t]+$/.exec(before);
+    if (glue && before.length > glue[0].length) {
+      parts.push(text(before.slice(0, glue.index)), {
+        type: "emphasis",
+        data: { hName: "span", hProperties: { className: ["citation-glue"] } },
+        children: [text(glue[0])],
+      });
+    } else {
+      parts.push(text(before));
+    }
+    parts.push({
       type: "emphasis",
       data: { hName: "sup", hProperties: { className: ["reading-citation"] } },
       children:
@@ -119,17 +130,25 @@ const text = (value: string): Text => ({ type: "text", value });
  * Citation and figure links in plain text. Unlike the Markdown pass, ranges
  * are not expanded, so the original text stays exactly as extracted.
  */
-type ReadingToken = { text: string; label?: string };
+type ReadingToken = { text: string; label?: string; glue?: boolean };
 export function readingLinkGroups(value: string) {
   const groups: { superscript: boolean; tokens: ReadingToken[] }[] = [];
-  const push = (text: string, label?: string) => {
-    if (text) groups.push({ superscript: false, tokens: [{ text, label }] });
+  const push = (text: string, label?: string, glue?: boolean) => {
+    if (text)
+      groups.push({ superscript: false, tokens: [{ text, label, glue }] });
   };
   const citations = (part: string) => {
     let start = 0;
     for (const match of part.matchAll(citationPattern)) {
       if (isCodeIndex(part, match.index)) continue;
-      push(part.slice(start, match.index));
+      const before = part.slice(start, match.index);
+      const glue = /[ \t]+$/.exec(before);
+      if (glue && before.length > glue[0].length) {
+        push(before.slice(0, glue.index));
+        push(glue[0], undefined, true);
+      } else {
+        push(before);
+      }
       groups.push({
         superscript: true,
         tokens: match[0]

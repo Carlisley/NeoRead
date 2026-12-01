@@ -96,13 +96,39 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.message-markdown span.citation-glue,
+.reflow-source span.citation-glue {
+  display: inline-block;
+  width: 0.12em;
+  overflow: hidden;
+  vertical-align: baseline;
+  white-space: pre;
+}
 .message-markdown sup.reading-citation,
 .reflow-source sup.reading-citation {
-  font-size: 0.72em;
+  font-family:
+    "Segoe UI",
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-size: 0.7em;
+  font-weight: 500;
   line-height: 0;
   vertical-align: super;
-  margin-inline: 0.08em;
+  white-space: nowrap;
+  word-spacing: -0.06em;
+  margin-inline: 0.02em 0.06em;
   top: auto;
+  color: color-mix(in srgb, #2563eb 76%, var(--muted-foreground));
+}
+.dark .message-markdown sup.reading-citation,
+.dark .reflow-source sup.reading-citation {
+  color: color-mix(in srgb, #60a5fa 78%, var(--muted-foreground));
+}
+:root[data-theme="sepia"] .message-markdown sup.reading-citation,
+:root[data-theme="sepia"] .reflow-source sup.reading-citation {
+  color: color-mix(in srgb, #ac512e 78%, var(--muted-foreground));
 }
 
 .message-markdown a[href^="#neoread-citation?"],

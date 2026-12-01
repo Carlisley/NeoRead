@@ -310,3 +310,24 @@ it("typesets citations in a reading block without navigation or new anchors", as
     await act(async () => root.unmount());
   }
 });
+
+it("wraps preceding spaces before citations in a non-stretching glue span while preserving textContent", async () => {
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <MessageMarkdown
+          content="long short-term memory [13] and translation [35, 2, 5]."
+          citationBlockId="p1-b1"
+        />,
+      ),
+    );
+    expect(host.textContent).toBe(
+      "long short-term memory [13] and translation [35, 2, 5].",
+    );
+    expect(host.querySelectorAll("span.citation-glue")).toHaveLength(2);
+    expect(host.querySelectorAll("sup.reading-citation")).toHaveLength(2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
