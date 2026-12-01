@@ -30,7 +30,7 @@
   --ring: oklch(0.708 0 0);
   --radius: 0.6rem;
   --sentence-hover-bg: rgba(37, 99, 235, 0.09);
-  --reflow-translation-color: #3f4048;
+  --reflow-translation-color: #2b2d33;
   --reflow-translation-border: #d8dae2;
   --reflow-translation-border-active: rgba(37, 99, 235, 0.42);
   --reflow-group-bg: rgba(37, 99, 235, 0.025);
@@ -159,7 +159,7 @@
   --input: #e2e1db;
   --ring: color-mix(in srgb, #c2643e 90%, transparent);
   --sentence-hover-bg: rgba(194, 100, 62, 0.11);
-  --reflow-translation-color: #4d463e;
+  --reflow-translation-color: #363029;
   --reflow-translation-border: #d6cec0;
   --reflow-translation-border-active: rgba(194, 100, 62, 0.45);
   --reflow-group-bg: rgba(194, 100, 62, 0.032);

@@ -475,20 +475,13 @@
 }
 .reflow-source {
   font-family: var(--reflow-source-font, inherit);
-  font-size: var(--reflow-source-size, 1em);
+  font-size: calc(var(--reflow-source-size, 1em) * 0.92);
   font-weight: var(--reflow-source-weight, inherit);
-  letter-spacing: 0.004em;
-}
-.pdf-reading[data-reflow]
-  section[data-reflow-block]:not([data-label="doc_title"]):not(
-    [data-label="paragraph_title"]
-  )
-  .reflow-source {
-  text-align: justify;
-  hyphens: auto;
+  line-height: 1.68;
+  letter-spacing: 0.003em;
 }
 .pdf-reading[data-reflow][data-reading-mode="parallel"] .reflow-source {
-  margin-bottom: 0.6em;
+  margin-bottom: 0.55em;
 }
 .pdf-reading[data-reflow][data-reading-mode="parallel"]
   section[data-reflow-block]:not([data-label="doc_title"]):not(
@@ -554,7 +547,7 @@ section[data-spotlight="true"] .reflow-sentence[data-spotlight-hit="true"] {
   margin-top: 0.55em;
   text-align: left;
   font-family: var(--reflow-source-font, inherit);
-  font-size: var(--reflow-source-size, 1em);
+  font-size: calc(var(--reflow-source-size, 1em) * 0.92);
   font-weight: var(--reflow-source-weight, inherit);
   line-height: 1.65;
 }
