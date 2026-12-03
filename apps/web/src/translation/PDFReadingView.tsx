@@ -48,6 +48,7 @@ import { toast } from "sonner";
 import { ReaderView } from "../ReaderView";
 import { overlap, ReadingSync } from "../readers/pdf-reading";
 import { animatePDFScroll } from "../readers/pdf-scroll";
+import { isSelectionToolbar } from "../readers/selection-anchor";
 import { TranslationPanes } from "./TranslationPanes";
 import { useSettledSourceFollow } from "./useSettledSourceFollow";
 import { formulaNumbers } from "./formulaNumbers";
@@ -1186,7 +1187,46 @@ export function PDFReadingView({
     recordReading(anchor);
     return anchor;
   };
+  const hasPaneSelection = () =>
+    !!selection.current &&
+    (state.current.reflow || !!selection.current.location.translation);
+  const clearPaneSelection = () => {
+    if (!hasPaneSelection()) return;
+    window.getSelection()?.removeAllRanges();
+    selection.current = null;
+    void engine?.focusSentences?.("", []);
+    state.current.events.selection(null);
+  };
+  useEffect(() => {
+    if (!active) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        !pane.current?.contains(event.target as Node) &&
+        !isSelectionToolbar(event.target)
+      )
+        clearPaneSelection();
+    };
+    const changed = () => {
+      if (hasPaneSelection() && !window.getSelection()?.toString().trim()) {
+        selection.current = null;
+        void engine?.focusSentences?.("", []);
+        state.current.events.selection(null);
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") clearPaneSelection();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("selectionchange", changed);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("selectionchange", changed);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [active, engine]);
   const translatedScroll = () => {
+    if (!selecting.current) clearPaneSelection();
     const anchor = captureTranslatedReading();
     cancelAnimationFrame(scrollFrame.current);
     scrollFrame.current = 0;

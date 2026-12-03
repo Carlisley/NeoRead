@@ -2629,3 +2629,70 @@ it("lets a multi-sentence reflow paragraph toggle single-paragraph interleaved m
   await act(async () => toggle.click());
   expect(section.hasAttribute("data-interleaved")).toBe(false);
 });
+
+it("clears reflow selections on outside clicks, pane scroll, and Escape while keeping toolbar clicks", async () => {
+  await renderReflowView(defaultTheme);
+  const pane = host.querySelector<HTMLElement>(".translation-document")!;
+  const sentence = pane.querySelector<HTMLElement>(".reflow-sentence")!;
+  const textNode = sentence.firstChild!;
+  const selectSentence = async () => {
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, textNode.textContent!.length);
+    const rect = new DOMRect(40, 100, 200, 18);
+    range.getClientRects = () => [rect] as unknown as DOMRectList;
+    range.getBoundingClientRect = () => rect;
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await act(async () =>
+      pane.dispatchEvent(new MouseEvent("pointerup", { bubbles: true })),
+    );
+  };
+
+  // Clicking inside the floating selection bar must NOT clear the selection.
+  await selectSentence();
+  expect(events.selection).toHaveBeenLastCalledWith(
+    expect.objectContaining({ text: expect.any(String) }),
+  );
+  const bar = document.createElement("div");
+  bar.className = "selection-bar";
+  document.body.append(bar);
+  try {
+    vi.mocked(events.selection).mockClear();
+    await act(async () =>
+      bar.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })),
+    );
+    expect(events.selection).not.toHaveBeenCalledWith(null);
+
+    // Clicking outside the pane (e.g. TOC) clears the selection.
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    try {
+      await act(async () =>
+        outside.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })),
+      );
+      expect(events.selection).toHaveBeenLastCalledWith(null);
+    } finally {
+      outside.remove();
+    }
+
+    // Scrolling the reflow pane clears the selection.
+    await selectSentence();
+    vi.mocked(events.selection).mockClear();
+    await act(async () => pane.dispatchEvent(new Event("scroll")));
+    expect(events.selection).toHaveBeenLastCalledWith(null);
+
+    // Pressing Escape clears the selection.
+    await selectSentence();
+    vi.mocked(events.selection).mockClear();
+    await act(async () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      ),
+    );
+    expect(events.selection).toHaveBeenLastCalledWith(null);
+  } finally {
+    bar.remove();
+  }
+});

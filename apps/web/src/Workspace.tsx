@@ -721,10 +721,19 @@ export function Workspace({
     // Book pages parsed in the background add blocks as they arrive.
     processing?.bookLayout?.pagesDone,
   ]);
+  const dismissSelection = () => {
+    closeSelectionTranslation();
+    if (selection) {
+      adapter?.clearSelection();
+      setSelection(null);
+    }
+  };
   const move = (next: DocumentLocation) => {
+    dismissSelection();
     void adapter?.goTo(next).catch((e) => toast.error(e.message));
   };
   const focusAnnotation = (annotation: Annotation) => {
+    dismissSelection();
     const go = adapter?.focusLocation
       ? adapter.focusLocation(annotation.location)
       : adapter?.goTo(annotation.location);
@@ -1002,6 +1011,7 @@ export function Workspace({
     }
   };
   const openSearchResult = (result: SearchResult) => {
+    dismissSelection();
     const go = adapter?.focusLocation
       ? adapter.focusLocation(result.location)
       : adapter?.goTo(result.location);
