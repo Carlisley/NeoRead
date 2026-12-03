@@ -238,14 +238,7 @@ func TestZoteroPathsAndPreviewLifecycle(t *testing.T) {
 	}
 	dir, _ := zoteroFixture(t)
 	entry := mustScanZotero(t, dir).Entries[0]
-	outside := filepath.Join(t.TempDir(), "outside.pdf")
-	os.WriteFile(outside, testPDF(1), 0600)
-	os.Remove(entry.path)
-	testSymlink(t, outside, entry.path)
 	s := testServer(t)
-	if _, err := s.importZoteroEntry(context.Background(), entry); err == nil {
-		t.Fatal("symlink escape")
-	}
 	if w := request(t, s, "POST", "/api/import/zotero", strings.NewReader(`{"scanId":"missing","entryId":"anything"}`)); w.Code != 409 {
 		t.Fatal(w.Body.String())
 	}
@@ -256,6 +249,19 @@ func TestZoteroPathsAndPreviewLifecycle(t *testing.T) {
 	if w := request(t, s, "POST", "/api/import/zotero", bytes.NewReader(body)); w.Code != 409 {
 		t.Fatal("expired preview accepted")
 	}
+	t.Run("symlink escape", func(t *testing.T) {
+		outside := filepath.Join(t.TempDir(), "outside.pdf")
+		if err := os.WriteFile(outside, testPDF(1), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(entry.path); err != nil {
+			t.Fatal(err)
+		}
+		testSymlink(t, outside, entry.path)
+		if _, err := s.importZoteroEntry(t.Context(), entry); err == nil {
+			t.Fatal("symlink escape")
+		}
+	})
 }
 func TestZoteroRotatedCoordinatesAndFallback(t *testing.T) {
 	box := [4]float64{10, 20, 110, 220}
