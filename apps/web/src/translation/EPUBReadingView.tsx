@@ -53,9 +53,11 @@ import { defaultTheme } from "@neoread/core";
 import { translationFont } from "../appearance";
 import "./translation.css";
 import {
+  movesOntoToolbar,
   TranslationHover,
   translationBlockAction,
 } from "./translation-block-actions";
+import { originalAssets, paragraphTools } from "./paragraph-tools";
 import { useStableHandlers } from "./useStableHandlers";
 import { useSettledSourceFollow } from "./useSettledSourceFollow";
 
@@ -96,6 +98,7 @@ export function EPUBReadingView({
 }) {
   const mode = readingMode === "reflow" ? "parallel" : readingMode;
   const reflow = theme.textReflow === true;
+  const assets = originalAssets(theme);
   const [companions, setCompanions] = useState<Map<string, HTMLElement>>(
     () => new Map(),
   );
@@ -213,6 +216,20 @@ export function EPUBReadingView({
           (b, a, translation) =>
             live.current.events.epubBlockAction?.(b, a, translation),
         ),
+      () => rowEvents.leave(),
+      // Retranslating lives in the paragraph's hover capsule.
+      (block) => {
+        const { translations, processing, assets } = live.current;
+        return paragraphTools(
+          block,
+          translations.find((t) => t.blockId === block.id),
+          {
+            paused:
+              processing?.enabled === false || processing?.status === "paused",
+            ...assets,
+          },
+        ).map((tool) => ({ ...tool, run: () => rowEvents.retry(block.id) }));
+      },
     );
     paragraphHover.current = value;
     return () => {
@@ -220,6 +237,9 @@ export function EPUBReadingView({
       value.destroy();
     };
   }, [reflow, doc.id]);
+  useEffect(() => {
+    paragraphHover.current?.refresh();
+  }, [translations, processing?.enabled, processing?.status]);
   const pressedBlock = useRef<{ id: string; x: number; y: number }>(undefined);
   // An explicit block focus owns both panes until its motion settles.
   const focusMotion = useRef({ operation: 0, moving: false });
@@ -251,6 +271,8 @@ export function EPUBReadingView({
     annotations,
     chapter,
     reflow,
+    processing,
+    assets,
   });
   live.current = {
     mode,
@@ -260,6 +282,8 @@ export function EPUBReadingView({
     annotations,
     chapter,
     reflow,
+    processing,
+    assets,
   };
   useSentenceMarks(
     root,
@@ -1024,7 +1048,12 @@ export function EPUBReadingView({
     pointer: (event: ReactPointerEvent<HTMLElement>, blockId: string) => {
       if (!event.buttons && !dragging.current) hover("translation", blockId);
     },
-    leave: () => hover("translation"),
+    leave: (event?: { relatedTarget: EventTarget | null }) => {
+      if (event && movesOntoToolbar(event)) return;
+      const clear = () => hover("translation");
+      if (paragraphHover.current) paragraphHover.current.deferLeave(clear);
+      else clear();
+    },
   });
   const paused =
     processing?.enabled === false || processing?.status === "paused";
@@ -1084,6 +1113,7 @@ export function EPUBReadingView({
                       processing?.enabled === false ||
                       processing?.status === "paused"
                     }
+                    {...assets}
                     retry={() => retry(id)}
                   />,
                   node,
@@ -1188,6 +1218,8 @@ export function EPUBReadingView({
                   focused={focusedBlock === block.id}
                   documentId={doc.id}
                   paused={paused}
+                  formulaOriginal={assets.formulaOriginal}
+                  tableOriginal={assets.tableOriginal}
                   events={rowEvents}
                 />
               ))}
@@ -1204,7 +1236,7 @@ type EPUBRowEvents = {
   click: (event: ReactMouseEvent<HTMLElement>, blockId: string) => void;
   keyDown: (event: ReactKeyboardEvent<HTMLElement>, blockId: string) => void;
   pointer: (event: ReactPointerEvent<HTMLElement>, blockId: string) => void;
-  leave: () => void;
+  leave: (event: { relatedTarget: EventTarget | null }) => void;
 };
 
 /**
@@ -1217,6 +1249,8 @@ const EPUBTranslationRow = memo(function EPUBTranslationRow({
   focused,
   documentId,
   paused,
+  formulaOriginal,
+  tableOriginal,
   events,
 }: {
   block: EPUBReadingBlock;
@@ -1224,6 +1258,8 @@ const EPUBTranslationRow = memo(function EPUBTranslationRow({
   focused: boolean;
   documentId: string;
   paused: boolean;
+  formulaOriginal: boolean;
+  tableOriginal: boolean;
   events: EPUBRowEvents;
 }) {
   const retry = useCallback(() => events.retry(block.id), [events, block.id]);
@@ -1252,7 +1288,10 @@ const EPUBTranslationRow = memo(function EPUBTranslationRow({
           documentId={documentId}
           translation={translation}
           paused={paused}
+          formulaOriginal={formulaOriginal}
+          tableOriginal={tableOriginal}
           retry={retry}
+          inlineTools={false}
         />
       </div>
     </section>

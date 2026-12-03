@@ -371,6 +371,7 @@ export function SelectionTranslationSettings({
   return (
     <section
       id="settings-selection-translation"
+      data-settings-block
       tabIndex={-1}
       className="space-y-3"
     >

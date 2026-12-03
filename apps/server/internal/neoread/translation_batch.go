@@ -18,7 +18,28 @@ import (
 )
 
 const translationBatchCharacters = 10000
-const translationBatchConcurrency = 3
+const (
+	defaultTextConcurrency = 3
+	minTextConcurrency     = 1
+	maxTextConcurrency     = 5
+)
+
+// textConcurrency is the number of text batches in flight; batches are
+// independent, so a paper's paragraphs translate in parallel.
+func (s *Server) textConcurrency() int {
+	var body string
+	var settings struct {
+		TextConcurrency *int `json:"textTranslationConcurrency"`
+	}
+	if s.Store.DB.QueryRow("SELECT value FROM settings WHERE key='neoread'").Scan(&body) == nil {
+		_ = json.Unmarshal([]byte(body), &settings)
+	}
+	if v := settings.TextConcurrency; v != nil && *v >= minTextConcurrency && *v <= maxTextConcurrency {
+		return *v
+	}
+	return defaultTextConcurrency
+}
+
 const translationBatchTimeout = time.Hour
 
 type translationParagraph struct {
@@ -26,8 +47,25 @@ type translationParagraph struct {
 	// The model returns only blockId; the server keeps the hash of the text it
 	// sent, so a miscopied hash can never fail a paragraph.
 	SourceHash string `json:"-"`
-	Source     string `json:"source"`
+	// Replies are checked and aligned against the extracted paragraph.
+	// MarshalJSON writes Prompt here when set.
+	Source string `json:"source"`
+	// What the model reads instead of Source, when set: the PDF paragraph with
+	// layout sub- and superscripts marked as _{…} and ^{…}.
+	Prompt string `json:"-"`
 }
+
+func (p translationParagraph) MarshalJSON() ([]byte, error) {
+	source := p.Source
+	if p.Prompt != "" {
+		source = p.Prompt
+	}
+	return json.Marshal(struct {
+		BlockID string `json:"blockId"`
+		Source  string `json:"source"`
+	}{p.BlockID, source})
+}
+
 type translationBatch struct {
 	Before     []translationParagraph `json:"contextBefore"`
 	Paragraphs []translationParagraph `json:"paragraphs"`
@@ -40,7 +78,9 @@ func translationBatches(m translationInput, items []TranslationBlock, target int
 	paragraphs := m.translationParagraphs()
 	pending := map[string]bool{}
 	for _, t := range items {
-		pending[t.BlockID] = t.Status == "pending" || t.Status == "running"
+		if t.Conversion == "" {
+			pending[t.BlockID+":"+t.SourceHash] = t.Status == "pending" || t.Status == "running"
+		}
 	}
 	batches := []translationBatch{}
 	for start := 0; start < len(paragraphs); {
@@ -51,7 +91,7 @@ func translationBatches(m translationInput, items []TranslationBlock, target int
 		}
 		batch := translationBatch{Before: paragraphs[max(0, start-2):start], After: paragraphs[end:min(len(paragraphs), end+2)], Paragraphs: []translationParagraph{}}
 		for _, paragraph := range paragraphs[start:end] {
-			if pending[paragraph.BlockID] {
+			if pending[paragraph.BlockID+":"+paragraph.SourceHash] {
 				batch.Paragraphs = append(batch.Paragraphs, paragraph)
 			}
 		}
@@ -64,7 +104,7 @@ func translationBatches(m translationInput, items []TranslationBlock, target int
 }
 func translationPrompt(doc Document, m translationInput, batch translationBatch, instructions string) string {
 	frontMatter := m.translationFrontMatter()
-	sourceRule := `source 默认逐字保留原文，仅修正确定的 PDF 提取错误，如多余空格、断词和错位上下标；不确定时保持原样。行内数学是例外：source 与 target 中对应的数学须写成相同的 $...$ KaTeX，恢复可确定的上下标，公式以外不改写。`
+	sourceRule := `source 默认逐字保留原文，仅修正确定的 PDF 提取错误，如多余空格、断词和错位上下标；不确定时保持原样。行内数学是例外：source 与 target 中对应的数学须写成相同的 $...$ KaTeX，恢复可确定的上下标，公式以外不改写。输入段落中的 ^{…} 和 _{…} 标记 PDF 版面上的上标和下标，用于还原公式；公式以外的标记（如脚注或引用上标）在输出中按普通字符写出，不保留 ^{} 或 _{}。`
 	if doc.Type == "epub" {
 		sourceRule = "EPUB 的 sentences.source 必须逐字保留，禁止修正、改写、增删或重排；source 不写成 LaTeX。"
 	}
@@ -326,6 +366,7 @@ func (a *translationAttempt) reason(blockID string) string {
 }
 
 func (s *Server) translateBatch(ctx context.Context, doc Document, m translationInput, batch translationBatch, service *GenerationService, progress func()) error {
+	service.timeout = translationBatchTimeout
 	first, err := s.translationAttempt(ctx, doc, m, batch, service, progress)
 	if err != nil {
 		return err
@@ -507,10 +548,11 @@ func (s *Server) settleTranslations(ctx context.Context, p *Processing, m transl
 			}
 		}
 		jobs := make(chan translationBatch)
-		failures := make(chan error, translationBatchConcurrency)
+		concurrency := s.textConcurrency()
+		failures := make(chan error, concurrency)
 		work, cancel := context.WithCancel(ctx)
 		var workers sync.WaitGroup
-		for i := 0; i < min(translationBatchConcurrency, len(batches)); i++ {
+		for i := 0; i < min(concurrency, len(batches)); i++ {
 			workers.Add(1)
 			go func() {
 				defer workers.Done()
@@ -559,16 +601,13 @@ func (s *Server) settleTranslations(ctx context.Context, p *Processing, m transl
 	}
 }
 
-// Text batches never reset or count the concurrently converted formula records.
+// Text batches never reset or count the image conversions: rows are matched by
+// block and source hash, so a table's conversion cannot stand in for its caption.
 func (s *Server) textTranslations(documentID string, m translationInput) ([]TranslationBlock, error) {
 	items, err := s.translations(documentID, m)
-	textIDs := map[string]bool{}
-	for _, p := range m.translationParagraphs() {
-		textIDs[p.BlockID] = true
-	}
 	out := []TranslationBlock{}
 	for _, t := range items {
-		if textIDs[t.BlockID] {
+		if t.Conversion == "" {
 			out = append(out, t)
 		}
 	}
@@ -584,10 +623,11 @@ func (s *Server) refreshTranslationCounts(p *Processing, m translationInput) err
 	return nil
 }
 
-// Idle paragraphs were never requested and do not count toward progress.
+// Idle paragraphs were never requested and do not count toward progress;
+// image conversions have their own counters.
 func translationCounts(items []TranslationBlock) (done, total int) {
 	for _, item := range items {
-		if item.Status == "idle" {
+		if item.Conversion != "" || item.Status == "idle" {
 			continue
 		}
 		total++

@@ -40,7 +40,7 @@ import { selectSentence } from "./sentence-selection";
 import { installPDFExternalLinks } from "./pdf-external-links";
 import { resolvePDFCitation } from "./pdf-citations";
 import { pdfObjectColors } from "./pdf-dark-mode";
-import { defaultTheme } from "@neoread/core";
+import { defaultTheme, installPDFMathFontText } from "@neoread/core";
 pdfjs.GlobalWorkerOptions.workerSrc = workerURL;
 
 /**
@@ -183,8 +183,7 @@ export class PDFReaderAdapter implements ReaderAdapter {
     this.viewport = new PDFViewport(container, this.viewer);
     this.ocrText = new PDFOCRText(container, (page) => {
       const dims = this.viewer.getPageView(page - 1)?.viewport?.rawDims as
-        | { pageWidth: number; pageHeight: number }
-        | undefined;
+        { pageWidth: number; pageHeight: number } | undefined;
       return dims && { width: dims.pageWidth, height: dims.pageHeight };
     });
     this.bus.on("scalechanging", () => {
@@ -247,7 +246,12 @@ export class PDFReaderAdapter implements ReaderAdapter {
     this.resize = new PDFResizeObserver(
       container,
       () => {
-        if (this.disposed || !this.pdf || container.closest("[inert]")) return;
+        if (
+          this.disposed ||
+          !this.pdf ||
+          container.closest("[inert], [data-background]")
+        )
+          return;
         viewer.style.paddingBottom = `${container.clientHeight / 2}px`;
         this.resizingViewport = true;
         let result;
@@ -287,8 +291,14 @@ export class PDFReaderAdapter implements ReaderAdapter {
       cMapPacked: true,
       standardFontDataUrl: "/pdf-assets/standard_fonts/",
       wasmUrl: "/pdf-assets/wasm/",
+      // Glyph names identify renumbered math-font codes; processor text
+      // uses the same option, so both restore identical text.
+      fontExtraProperties: true,
     });
     this.pdf = await this.task.promise;
+    if (this.disposed) return;
+    // Restores math-font text in the text layer before any page renders.
+    installPDFMathFontText(await this.pdf.getPage(1));
     if (this.disposed) return;
     const initialized = new Promise<void>((resolve) => {
       const ready = () => {
@@ -488,7 +498,7 @@ export class PDFReaderAdapter implements ReaderAdapter {
       !this.pdf ||
       this.disposed ||
       !this.container.isConnected ||
-      this.container.closest("[inert]")
+      this.container.closest("[inert], [data-background]")
     )
       return false;
     if (
