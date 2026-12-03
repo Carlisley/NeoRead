@@ -46,7 +46,10 @@ func TestTranslationPromptAppliesToTextButNotChatOrSource(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		systems = append(systems, req.Messages[0].Content)
+		// The Pi worker appends its isolated working directory to the system
+		// message. Compare the instructions separately from runtime metadata.
+		system, _, _ := strings.Cut(req.Messages[0].Content, "\n\n<cwd>\n")
+		systems = append(systems, system)
 		prompt := req.Messages[len(req.Messages)-1].Content
 		prompts = append(prompts, prompt)
 		if strings.Contains(prompt, "输入资料：") {
