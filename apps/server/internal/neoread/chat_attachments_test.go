@@ -222,8 +222,8 @@ func TestChatAttachmentSessionRetryAndFollowUpWithTextOnlyModel(t *testing.T) {
 			return
 		}
 		body, _ := io.ReadAll(r.Body)
-		if !bytes.Contains(body, []byte("FIG-4102")) || bytes.Contains(body, []byte("image_url")) {
-			t.Errorf("provider did not receive text-only attachment context: %s", body)
+		if !bytes.Contains(body, []byte("FIG-4102")) || bytes.Contains(body, []byte("image_url")) || bytes.Contains(body, []byte("library_status")) {
+			t.Errorf("provider did not receive tool-free text attachment context: %s", body)
 		}
 		if calls.Add(1) == 1 {
 			http.Error(w, "failed once", 400)
@@ -234,6 +234,12 @@ func TestChatAttachmentSessionRetryAndFollowUpWithTextOnlyModel(t *testing.T) {
 	defer api.Close()
 	c := AIConfig{Primary: "api", API: APIConnection{URL: api.URL + "/v1", Key: "test-key"}, Models: map[string]string{"api": "plain"}}
 	passModels(&c, map[string]bool{"plain": false})
+	// This fixture exercises a model that passed text but not tool use.
+	key := apiCapabilityKey("plain")
+	cap := c.Capabilities[key]
+	cap.Tools = "failed"
+	cap.ToolSchemaVersion = documentToolSchemaVersion
+	c.Capabilities[key] = cap
 	if err := s.writeAIConfig(c); err != nil {
 		t.Fatal(err)
 	}

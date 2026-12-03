@@ -14,6 +14,7 @@ import (
 func TestPiChatLibraryToolsWithoutCurrentCorpus(t *testing.T) {
 	piTestRuntime(t)
 	s := textFixture(t)
+	attachment := requireChatUpload(t, s, "request.txt", []byte("Attachment evidence: transaction guide"), "text")
 	// There is a layout fixture to read across the library, but no original
 	// for the active document, so its document-specific tools cannot start.
 	if _, err := s.Store.DB.Exec("UPDATE documents SET tags='[\"db\"]',folders='[\"systems/database\"]',metadata='{\"translatedTitle\":\"并发控制\",\"abstract\":\"A test abstract\"}' WHERE id='doc'"); err != nil {
@@ -58,6 +59,9 @@ func TestPiChatLibraryToolsWithoutCurrentCorpus(t *testing.T) {
 			w.WriteHeader(400)
 			return
 		}
+		if calls == 0 && !strings.Contains(jsonText(payload.Messages), "Attachment evidence: transaction guide") {
+			t.Error("library-tool request lost the attached text")
+		}
 		if len(payload.Tools) != len(steps) {
 			t.Errorf("expected seven book tools, got %+v", payload.Tools)
 		}
@@ -86,7 +90,15 @@ func TestPiChatLibraryToolsWithoutCurrentCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	session := createSessionTest(t, s)
-	result := awaitRunTest(t, s, startSessionTest(t, s, session, "在书库查询这些文档和笔记"))
+	out := request(t, s, "POST", "/api/documents/doc/chat-sessions/"+session.ID+"/chat", strings.NewReader(jsonText(map[string]any{
+		"provider": "api", "prompt": "在书库查询这些文档和笔记",
+		"userMessageId": id(), "context": "", "attachments": []string{attachment.ID},
+	})))
+	var run ChatRun
+	if out.Code != http.StatusAccepted || json.Unmarshal(out.Body.Bytes(), &run) != nil {
+		t.Fatalf("start chat: %d %s", out.Code, out.Body.String())
+	}
+	result := awaitRunTest(t, s, run)
 	if result.Status != "completed" || calls != len(steps)+1 {
 		t.Fatalf("run=%+v calls=%d", result.ChatRun, calls)
 	}
