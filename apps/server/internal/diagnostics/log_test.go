@@ -4,17 +4,27 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
 
 func TestRedactionAndFullExport(t *testing.T) {
+	t.Run("retained logs", func(t *testing.T) { testRedactionAndFullExport(t, false) })
+	t.Run("symlink confinement", func(t *testing.T) { testRedactionAndFullExport(t, true) })
+}
+
+func testRedactionAndFullExport(t *testing.T, withSymlink bool) {
+	t.Helper()
 	dir := t.TempDir()
 	logs, _ := New(filepath.Join(dir, "logs"), "session", "opaque-session-credential")
 	logs.Logger().Info("normal operation", "key", "generic-key", "apiKey", "bare-key", "url", "https://user:password@host/path?token=other", "file", "/Users/alice/private.pdf", "nested", map[string]any{"prompt": "PRIVATE QUESTION"})
@@ -26,9 +36,25 @@ func TestRedactionAndFullExport(t *testing.T) {
 	legacy := filepath.Join(dir, "library", "cache", document, "translation-failures")
 	os.MkdirAll(legacy, 0700)
 	os.WriteFile(filepath.Join(legacy, "old.txt"), []byte("failed p1-b1: protocol\n=== attempt 1: 0 saved\n--- raw output ---\nPRIVATE DOCUMENT\n=== attempt 2: 0 saved\n--- raw output ---\nPRIVATE TRANSLATION\n"), 0600)
-	outside := filepath.Join(dir, "credentials")
-	os.WriteFile(outside, []byte("OUTSIDE SECRET"), 0600)
-	os.Symlink(outside, filepath.Join(logs.Dir, "server-linked.log"))
+	// A log-shaped directory is rejected and reported on all platforms.
+	if err := os.Mkdir(filepath.Join(logs.Dir, "server-directory.log"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	wantMissing := []string{"logs/server-directory.log: not a regular file"}
+	if withSymlink {
+		outside := filepath.Join(dir, "credentials")
+		if err := os.WriteFile(outside, []byte("OUTSIDE SECRET"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(logs.Dir, "server-linked.log")); err != nil {
+			// ERROR_PRIVILEGE_NOT_HELD when Developer Mode and admin rights are absent.
+			if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+				t.Skipf("cannot create symlink: %v", err)
+			}
+			t.Fatal(err)
+		}
+		wantMissing = append(wantMissing, "logs/server-linked.log: symlink skipped")
+	}
 	os.WriteFile(filepath.Join(dir, "library", "zotero.sqlite"), []byte("PRIVATE DATABASE"), 0600)
 	var buffer bytes.Buffer
 	if err := logs.Export(&buffer, filepath.Join(dir, "library"), nil, map[string]any{"apiKey": "private-setting", "appearance": "dark"}); err != nil {
@@ -39,8 +65,11 @@ func TestRedactionAndFullExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var all strings.Builder
-	foundOld, foundNormal, foundFailure, foundLegacy := false, false, false, false
+	foundOld, foundNormal, foundFailure, foundLegacy, foundManifest := false, false, false, false, false
 	for _, file := range archive.File {
+		if file.Name == "logs/server-linked.log" || file.Name == "logs/server-directory.log" {
+			t.Fatalf("export included unsafe entry %q", file.Name)
+		}
 		r, _ := file.Open()
 		b, _ := io.ReadAll(r)
 		r.Close()
@@ -50,14 +79,18 @@ func TestRedactionAndFullExport(t *testing.T) {
 		foundFailure = foundFailure || strings.Contains(string(b), "failure")
 		foundLegacy = foundLegacy || strings.HasPrefix(file.Name, "legacy/")
 		if file.Name == "manifest.json" {
+			foundManifest = true
 			var m Manifest
-			if json.Unmarshal(b, &m) != nil || len(m.Missing) != 1 {
-				t.Fatalf("manifest %s", b)
+			if err := json.Unmarshal(b, &m); err != nil {
+				t.Fatalf("decode manifest: %v", err)
+			}
+			if !reflect.DeepEqual(m.Missing, wantMissing) {
+				t.Fatalf("missing files = %v, want %v", m.Missing, wantMissing)
 			}
 		}
 	}
-	if !foundOld || !foundNormal || !foundFailure || !foundLegacy {
-		t.Fatal("export omitted a retained session, level or legacy file")
+	if !foundOld || !foundNormal || !foundFailure || !foundLegacy || !foundManifest {
+		t.Fatal("export omitted a retained session, level, legacy file or manifest")
 	}
 	for _, secret := range []string{"generic-key", "bare-key", "password@", "alice", "secret-value", "another", "PRIVATE QUESTION", "PRIVATE DOCUMENT", "PRIVATE TRANSLATION", "OUTSIDE SECRET", "PRIVATE DATABASE", "private-setting"} {
 		if strings.Contains(all.String(), secret) {
