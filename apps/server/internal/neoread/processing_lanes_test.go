@@ -19,18 +19,24 @@ func TestPaperParsingRunsTwoDocumentsConcurrently(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Each parse waits up to 3 s for a peer; serial workers never see one.
-	script := filepath.Join(dir, "layout.sh")
-	body := `touch "$FAKE_RUNNING/$$"
-i=0; while [ $i -lt 30 ]; do
-  [ $(ls "$FAKE_RUNNING" | wc -l) -ge 2 ] && echo "$$" >> "$FAKE_OVERLAP" && break
-  sleep 0.1; i=$((i+1))
-done
-sleep 0.3; rm -f "$FAKE_RUNNING/$$"; exit 1
-`
-	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NEOREAD_NODE", "/bin/sh")
+	script := filepath.Join(dir, "layout.mjs")
+	writeTestProcessor(t, script, `import { appendFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+
+const marker = join(process.env.FAKE_RUNNING, String(process.pid));
+writeFileSync(marker, "");
+for (let i = 0; i < 30; i++) {
+  if (readdirSync(process.env.FAKE_RUNNING).length >= 2) {
+    appendFileSync(process.env.FAKE_OVERLAP, process.pid + "\n");
+    break;
+  }
+  await setTimeout(100);
+}
+await setTimeout(300);
+unlinkSync(marker);
+process.exit(1);
+`)
 	t.Setenv("NEOREAD_PROCESSOR", script)
 	t.Setenv("FAKE_RUNNING", running)
 	t.Setenv("FAKE_OVERLAP", overlap)

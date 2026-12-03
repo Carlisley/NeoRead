@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -59,14 +57,7 @@ func TestAutoPaperTitleFallback(t *testing.T) {
 
 func TestAutoPaperTitleSkipsUnconfiguredAI(t *testing.T) {
 	s := testServer(t)
-	temp := t.TempDir()
-	node := filepath.Join(temp, "node")
-	script := "#!/bin/sh\nprintf '%s' '{\"metadata\":{},\"pages\":[\"Paper text\"]}' > \"$5\"\n"
-	if err := os.WriteFile(node, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NEOREAD_NODE", node)
-	t.Setenv("NEOREAD_PROCESSOR", filepath.Join(temp, "main.mjs"))
+	paperMetadataFixture(t, quickPaperMetadata{Pages: []string{"Paper text"}})
 	w := uploadTo(t, s, "papers", "random.pdf", testPDF(1))
 	var d Document
 	if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil {

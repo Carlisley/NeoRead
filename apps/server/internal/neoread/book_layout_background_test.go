@@ -44,13 +44,11 @@ func TestNextBookBatchFollowsChaptersFromTheReadingPosition(t *testing.T) {
 // fakeOutline stands in for the corpus extractor's --outline mode.
 func fakeOutline(t *testing.T, outline string) {
 	t.Helper()
-	script := filepath.Join(t.TempDir(), "corpus.sh")
-	body := `while [ $# -gt 0 ]; do case "$1" in --output) out="$2"; shift;; esac; shift; done
-printf '{"totalPages":80,"pages":[],"outline":%s}' '` + outline + `' > "$out"
-`
-	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
-		t.Fatal(err)
-	}
+	script := filepath.Join(t.TempDir(), "corpus.mjs")
+	writeTestProcessor(t, script, `import { writeFileSync } from "node:fs";
+const out = process.argv[process.argv.indexOf("--output") + 1];
+writeFileSync(out, JSON.stringify({ totalPages: 80, pages: [], outline: `+outline+` }));
+`)
 	t.Setenv("NEOREAD_CORPUS_PROCESSOR", script)
 }
 
@@ -209,10 +207,8 @@ func TestBookOutlineOutcomeIsDiagnosed(t *testing.T) {
 	}
 	s.SetDiagnostics(logs)
 	fakeLayout(t)
-	failing := filepath.Join(t.TempDir(), "corpus.sh")
-	if err := os.WriteFile(failing, []byte("echo PRIVATE >&2; exit 3\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
+	failing := filepath.Join(t.TempDir(), "corpus.mjs")
+	writeTestProcessor(t, failing, `console.error("PRIVATE"); process.exit(3);`)
 	t.Setenv("NEOREAD_CORPUS_PROCESSOR", failing)
 	d := uploadBook(t, s)
 	if starts := s.bookChapterStarts(context.Background(), d); len(starts) != 0 {

@@ -144,9 +144,17 @@ it("exports all retained sessions and levels without any running server, excludi
     join(logs.directory, "server-previous.jsonl"),
     '{"level":"INFO","event":"previous-session"}\n',
   );
-  const privateFile = join(root, "credentials");
-  writeFileSync(privateFile, "OUTSIDE-SECRET");
-  symlinkSync(privateFile, join(logs.directory, "server-symlink.log"));
+  const privatePath = join(root, "credentials");
+  const logLink = join(logs.directory, "server-symlink.log");
+  if (process.platform === "win32") {
+    // A junction exercises link exclusion without a symlink privilege.
+    mkdirSync(privatePath);
+    writeFileSync(join(privatePath, "secret"), "OUTSIDE-SECRET");
+    symlinkSync(privatePath, logLink, "junction");
+  } else {
+    writeFileSync(privatePath, "OUTSIDE-SECRET");
+    symlinkSync(privatePath, logLink);
+  }
   const legacy = join(
     root,
     "library",
@@ -198,7 +206,11 @@ it("exports all retained sessions and levels without any running server, excludi
   expect(all).toContain("previous-session");
   expect(all).toContain("normal");
   expect(all).toContain("failed");
-  expect(JSON.parse(inspected["manifest.json"]).files).toHaveLength(4);
+  const manifest = JSON.parse(inspected["manifest.json"]);
+  expect(manifest.files).toHaveLength(4);
+  expect(manifest.missing).toEqual([
+    "logs/server-symlink.log: symlink or non-file skipped",
+  ]);
   expect(readFileSync(join(legacy, "old.txt"), "utf8")).toContain(
     "PRIVATE MODEL TEXT",
   );

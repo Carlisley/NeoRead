@@ -241,9 +241,7 @@ func TestZoteroPathsAndPreviewLifecycle(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.pdf")
 	os.WriteFile(outside, testPDF(1), 0600)
 	os.Remove(entry.path)
-	if err := os.Symlink(outside, entry.path); err != nil {
-		t.Fatal(err)
-	}
+	testSymlink(t, outside, entry.path)
 	s := testServer(t)
 	if _, err := s.importZoteroEntry(context.Background(), entry); err == nil {
 		t.Fatal("symlink escape")

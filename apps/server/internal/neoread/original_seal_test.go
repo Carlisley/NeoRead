@@ -33,11 +33,8 @@ func TestSealOriginalsSealsFilesButNotLinkTargets(t *testing.T) {
 		check(err)
 		return d
 	}
-	stored, linked := add("stored"), add("linked")
+	stored := add("stored")
 	check(os.WriteFile(s.Store.File(stored), []byte("%PDF stored"), 0o600))
-	other := filepath.Join(t.TempDir(), "other.pdf")
-	check(os.WriteFile(other, []byte("%PDF other"), 0o600))
-	check(os.Symlink(other, s.Store.File(linked)))
 
 	s.sealOriginals(t.Context())
 
@@ -46,9 +43,6 @@ func TestSealOriginalsSealsFilesButNotLinkTargets(t *testing.T) {
 	if info.Mode().Perm()&0o222 != 0 {
 		t.Fatalf("original left writable: %v", info.Mode())
 	}
-	if info, err = os.Stat(other); err != nil || info.Mode().Perm()&0o222 == 0 {
-		t.Fatalf("link target was sealed: %v %v", info, err)
-	}
 	// Deleting a document still removes its read-only original.
 	if status, msg := s.purgeDocument(t.Context(), stored.ID); status != 204 {
 		t.Fatalf("delete returned %d %s", status, msg)
@@ -56,4 +50,16 @@ func TestSealOriginalsSealsFilesButNotLinkTargets(t *testing.T) {
 	if _, err = os.Stat(s.Store.File(stored)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("sealed original not removed: %v", err)
 	}
+	t.Run("symlink", func(t *testing.T) {
+		linked := add("linked")
+		other := filepath.Join(t.TempDir(), "other.pdf")
+		if err := os.WriteFile(other, []byte("%PDF other"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		testSymlink(t, other, s.Store.File(linked))
+		s.sealOriginals(t.Context())
+		if info, err := os.Stat(other); err != nil || info.Mode().Perm()&0o222 == 0 {
+			t.Fatalf("link target was sealed: %v %v", info, err)
+		}
+	})
 }

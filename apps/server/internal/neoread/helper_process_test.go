@@ -1,11 +1,14 @@
 package neoread
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -47,4 +50,30 @@ func TestMain(m *testing.M) {
 		}
 	}
 	os.Exit(m.Run())
+}
+
+// writeTestProcessor prepares a worker for Go tests that cross the subprocess
+// boundary. It uses the same Node invocation as the production processor.
+func writeTestProcessor(t *testing.T, path, source string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js is required to exercise the processor subprocess")
+	}
+	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NEOREAD_NODE", node)
+}
+
+// testSymlink skips only when the host cannot grant the test's link privilege.
+func testSymlink(t *testing.T, target, path string) {
+	t.Helper()
+	if err := os.Symlink(target, path); err != nil {
+		if errors.Is(err, os.ErrPermission) ||
+			(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314))) {
+			t.Skipf("cannot create symlink: %v", err)
+		}
+		t.Fatal(err)
+	}
 }

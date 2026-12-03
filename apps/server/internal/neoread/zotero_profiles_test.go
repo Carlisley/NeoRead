@@ -112,13 +112,13 @@ func TestZoteroLinkedBaseMatchesLibrary(t *testing.T) {
 	if _, err := zoteroLinkedBaseFromProfiles(t.TempDir(), directory, []string{matching}); err == nil {
 		t.Fatal("unrelated library accepted")
 	}
-	alias := filepath.Join(root, "library-alias")
-	if err := os.Symlink(directory, alias); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := zoteroLinkedBaseFromProfiles(alias, t.TempDir(), []string{matching}); err != nil || got != resolvedBase {
-		t.Fatalf("symlinked library: %s, %v", got, err)
-	}
+	t.Run("symlink", func(t *testing.T) {
+		alias := filepath.Join(root, "library-alias")
+		testSymlink(t, directory, alias)
+		if got, err := zoteroLinkedBaseFromProfiles(alias, t.TempDir(), []string{matching}); err != nil || got != resolvedBase {
+			t.Fatalf("symlinked library: %s, %v", got, err)
+		}
+	})
 	duplicate := zoteroProfileFixture(t, root, "duplicate", directory, base)
 	if got, err := zoteroLinkedBaseFromProfiles(directory, t.TempDir(), []string{matching, duplicate}); err != nil || got != resolvedBase {
 		t.Fatalf("equivalent profiles: %s, %v", got, err)

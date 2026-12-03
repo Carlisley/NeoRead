@@ -118,12 +118,7 @@ func TestLocalSkillsFollowLinks(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(location), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(target, location); err != nil {
-			if os.IsPermission(err) {
-				t.Skipf("cannot create symlink: %v", err)
-			}
-			t.Fatal(err)
-		}
+		testSymlink(t, target, location)
 	}
 	link(filepath.Dir(outside), filepath.Join(root, "outside-folder"))
 	link(externalFile, filepath.Join(root, "outside-file", "SKILL.md"))

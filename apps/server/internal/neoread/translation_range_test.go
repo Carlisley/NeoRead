@@ -91,26 +91,30 @@ func fakeLayout(t *testing.T) (log string) {
 	t.Helper()
 	dir := t.TempDir()
 	log = filepath.Join(dir, "calls.log")
-	script := filepath.Join(dir, "layout.sh")
-	body := `while [ $# -gt 0 ]; do case "$1" in --output) out="$2"; shift;; --from-page) from="$2"; shift;; --to-page) to="$2"; shift;; esac; shift; done
-echo "$from-$to" >> "$FAKE_LAYOUT_LOG"
-[ "$from" = "$FAKE_LAYOUT_FAIL_FROM" ] && exit 1
-mkdir -p "$out/assets"
-text=""; i=0; while [ $i -lt 60 ]; do text="${text}Sentence number. "; i=$((i+1)); done
-blocks=""; pages=""; p=$from
-while [ $p -le $to ]; do
-  [ -n "$blocks" ] && blocks="$blocks," && pages="$pages,"
-  blocks="$blocks{\"id\":\"p$p-b1\",\"page\":$p,\"label\":\"text\",\"bounds\":{\"x\":0.1,\"y\":0.1,\"width\":0.5,\"height\":0.3},\"text\":\"$text\"}"
-  pages="$pages$p"
-  echo "{\"event\":\"page\",\"page\":$p,\"total\":80}"
-  p=$((p+1))
-done
-printf '{"pages":80,"model":"fake","parsedPages":[%s],"blocks":[%s],"warnings":[],"incompletePages":[]}' "$pages" "$blocks" > "$out/manifest.json"
-`
-	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NEOREAD_NODE", "/bin/sh")
+	script := filepath.Join(dir, "layout.mjs")
+	writeTestProcessor(t, script, `import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
+const [from, to] = [Number(arg("--from-page")), Number(arg("--to-page"))];
+const out = arg("--output");
+appendFileSync(process.env.FAKE_LAYOUT_LOG, from + "-" + to + "\n");
+if (from === Number(process.env.FAKE_LAYOUT_FAIL_FROM)) process.exit(1);
+mkdirSync(join(out, "assets"), { recursive: true });
+const parsedPages = [], blocks = [];
+for (let page = from; page <= to; page++) {
+  parsedPages.push(page);
+  blocks.push({
+    id: "p" + page + "-b1", page, label: "text",
+    bounds: { x: 0.1, y: 0.1, width: 0.5, height: 0.3 },
+    text: "Sentence number. ".repeat(60),
+  });
+  console.log(JSON.stringify({ event: "page", page, total: 80 }));
+}
+writeFileSync(join(out, "manifest.json"), JSON.stringify({
+  pages: 80, model: "fake", parsedPages, blocks, warnings: [], incompletePages: [],
+}));
+`)
 	t.Setenv("NEOREAD_PROCESSOR", script)
 	t.Setenv("FAKE_LAYOUT_LOG", log)
 	return log
