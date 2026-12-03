@@ -2606,6 +2606,7 @@ it("lets a multi-sentence reflow paragraph toggle single-paragraph interleaved m
   expect(section.hasAttribute("data-interleaved")).toBe(false);
   expect(toggle.getAttribute("aria-pressed")).toBe("false");
 
+  section.getBoundingClientRect = () => new DOMRect(20, 80, 600, 200);
   await act(async () =>
     section.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })),
   );
